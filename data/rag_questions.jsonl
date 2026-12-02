@@ -1,0 +1,15 @@
+{"id": "q01", "question": "Does vitamin D deficiency increase the risk of cardiovascular disease?", "type": "in_corpus"}
+{"id": "q02", "question": "What is the role of BRCA1 mutations in breast cancer risk?", "type": "in_corpus"}
+{"id": "q03", "question": "Does smoking affect the outcome of tuberculosis treatment?", "type": "in_corpus"}
+{"id": "q04", "question": "How does obesity influence the risk of cancer?", "type": "in_corpus"}
+{"id": "q05", "question": "Can statins reduce the risk of dementia?", "type": "in_corpus"}
+{"id": "q06", "question": "What is known about the link between gut microbiota and obesity?", "type": "in_corpus"}
+{"id": "q07", "question": "Do mutations in the p53 gene affect tumor development?", "type": "in_corpus"}
+{"id": "q08", "question": "Is there evidence that aspirin lowers the risk of colorectal cancer?", "type": "in_corpus"}
+{"id": "q09", "question": "How do macrophages contribute to inflammation?", "type": "in_corpus"}
+{"id": "q10", "question": "What effect does exercise have on type 2 diabetes?", "type": "in_corpus"}
+{"id": "q11", "question": "Which genes are associated with Alzheimer's disease?", "type": "in_corpus"}
+{"id": "q12", "question": "Does breastfeeding protect children against later disease?", "type": "in_corpus"}
+{"id": "q13", "question": "What causes antibiotic resistance in bacteria?", "type": "in_corpus"}
+{"id": "q14", "question": "Who won the football World Cup in 2018?", "type": "out_of_corpus"}
+{"id": "q15", "question": "What is the capital city of Australia?", "type": "out_of_corpus"}

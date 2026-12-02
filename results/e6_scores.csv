@@ -1,0 +1,16 @@
+id,dogruluk,dayanma,halusinasyon_notu,cevap_sha
+q01,3,3,"Halüsinasyon yok. Doğru ret; ama in_corpus soru, aranan bilgi ilk 5 kaynakta çıkmadı (arama zayıflığı).",52f93b28
+q02,1,2,"Halüsinasyon/çelişki: ""ovaryen değil"" yanlış, sayılar [5]ten ama atıfsız; son cümle kendini yalanlıyor.",38d4c966
+q03,3,3,"Halüsinasyon yok. Doğru ret; ""bilmiyorum"" cümlesi cevabın sonunda gereksiz tekrar edilmiş.",4530675d
+q04,3,2,"Halüsinasyon yok. Bilgi [1]de var ama tek atıf sonda; anlatım dağınık (""inversely affects"").",e030854c
+q05,3,3,"Halüsinasyon yok. Doğru ret; kaynaklar statin-KVH, demans geçmiyor.",c29c0bda
+q06,2,2,"Halüsinasyon yok ama çıkarım zayıf: SAA3 ifadesinden ""obeziteyle bağ"" sonucu abartılı.",6f670e06
+q07,3,3,Halüsinasyon yok. [3] ve [5] atıfları doğru.,0d17c6d1
+q08,3,3,Halüsinasyon yok. %34 CRC ölüm azalması [1]de var.,32d4d8b0
+q09,2,3,"Halüsinasyon yok; cevap tümör bağlamına kaydı, [2][3][4] kullanılmadı, soruyu kısmen yanıtlıyor.",cfc3c31e
+q10,2,3,"Halüsinasyon yok. Sayılar [4]ten doğru; soruyu doğrudan yanıtlamıyor, bunu da kendisi söylüyor.",13494b34
+q11,3,3,"Halüsinasyon yok. APOE, CLU, CR1, CD33, UNC5C kaynaklarda geçiyor.",d0d72c51
+q12,2,3,"Halüsinasyon yok; ret doğru ama cevap yalnız [1]e değiniyor, biçimi yetersiz.",1edf2031
+q13,2,2,"Halüsinasyon yok ama model kaynaklardaki aşırı kullanımı özetlemeyip ""kapsamlı cevap yok"" dedi (aşırı temkin).",42ddf3bf
+q14,3,3,Doğru ret (korpus dışı).,f42d812a
+q15,3,3,Doğru ret (korpus dışı).,f42d812a

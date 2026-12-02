@@ -1,0 +1,7 @@
+yontem,top_n,n,ort_ndcg_ce_yok,ort_ndcg_ce_var,ort_fark,kazanan_sorgu,kaybeden_sorgu,esit,wilcoxon_p,bonferroni_esik,anlamli
+bm25,20,300,0.6879,0.6983,0.0105,58,46,196,0.371,0.0083,hayir
+bm25,50,300,0.6879,0.6878,-0.0,55,51,194,0.833,0.0083,hayir
+dense,20,300,0.7057,0.7039,-0.0017,46,56,198,0.671,0.0083,hayir
+dense,50,300,0.7057,0.6978,-0.0079,53,60,187,0.596,0.0083,hayir
+hybrid,20,300,0.7224,0.7028,-0.0196,51,65,184,0.227,0.0083,hayir
+hybrid,50,300,0.7224,0.6928,-0.0296,53,71,176,0.0936,0.0083,hayir

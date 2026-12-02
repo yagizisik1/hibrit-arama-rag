@@ -1,0 +1,155 @@
+# Hibrit Arama Mimarisi (Sparse BM25 + Dense Embeddings) ve RAG Entegrasyonu
+
+Kategori: Anlamsal Arama ve Bağlantı Analizi.
+
+BM25, yoğun (dense) vektör araması ve RRF ile birleştirme; üstüne Cross-Encoder ile yeniden sıralama ve Ollama ile kaynaklı cevap üretimi. Veri seti BEIR/SciFact (5183 doküman, 300 test sorgusu). Ayrıntılı anlatım için `report/rapor.pdf`, sunum notları için `report/sunum.md`.
+
+> Veri seti SciFact (BEIR), bilimsel/biyotıp ve sağlık alanından iddialar ve makale özetleri içerir. Yöntem (BM25, dense, RRF, RAG) alan bağımsızdır; proje yönergesi 4.1'de belirli bir alan şartı yoktur, SciFact seçimimizdir.
+
+| Modül | Sorumlu | Kapsam |
+|---|---|---|
+| Modül 1 | Yağız Işık (2309111025, ekip lideri) | veri, ön işleme, BM25, dense + FAISS, RRF/ağırlıklı birleştirme, metrikler, E1, E2, E3, E7 |
+| Modül 2 | Fatih Kuruçay (2309011003) | Cross-Encoder, RAG, FastAPI, Streamlit arayüzü, E4, E5, E6 |
+
+## Kurulum (macOS arm64, CPU)
+
+```bash
+pip install uv                      # ya da: brew install uv
+uv python install 3.11
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python scripts/check_env.py
+```
+
+İlk çalıştırmada SciFact `ir_datasets` ile indirilir (internet gerekir) ve `data/processed/` altına yazılır. Veri ve indeksler repoda yok; `.gitignore` bunları dışarıda tutar.
+
+## İndeks kurma
+
+```bash
+.venv/bin/python scripts/build_index.py                      # dense (bge-small) indeksi
+.venv/bin/python scripts/run_experiments.py --method bm25    # BM25 indeksini kurar ve indexes/bm25.pkl olarak kaydeder
+```
+
+Dense için bge-small ile 5183 dokümanın kodlanması yaklaşık 4 dk (makine boşsa), yoğunsa 15 dk'yı bulabilir. Vektörler `indexes/embeddings/` altında önbelleğe alınır, ikinci çalıştırmada tekrar üretilmez. BM25 indeksi birkaç saniye sürer. API ve E4-E6 deneyleri `indexes/bm25.pkl` dosyasını okur; bu yüzden ikinci komut `build_index.py`'den sonra mutlaka çalıştırılmalı (temiz klonda bunu atlayınca `experiments_fatih.py` dosya bulunamadı hatası verdi).
+
+## Testler
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+## Demo: API ve arayüz
+
+API iki modda açılır: `HRAG_BACKEND=real` gerçek BM25, dense (FAISS), hibrit, Cross-Encoder ve RAG ile (SciFact, 5183 doküman); `mock` (varsayılan, testler için) küçük örnek veriyle. İlk dense/rerank isteği modeli yüklediği için birkaç saniye sürer.
+
+```bash
+# Terminal 1: API (http://127.0.0.1:8000, /docs ile şema)
+HRAG_BACKEND=real OMP_NUM_THREADS=1 PYTHONPATH=. .venv/bin/uvicorn api.main:app --port 8000
+
+# Terminal 2: arayüz (http://localhost:8501)
+.venv/bin/streamlit run ui/app.py
+```
+
+Uç noktalar: `GET /health`, `POST /search`, `POST /compare`, `POST /ask`. Arayüzde üç sekme var: Arama, Karşılaştırma, RAG.
+
+RAG için Ollama gerekir: `brew install ollama && ollama serve` ve `ollama pull qwen2.5:3b`. Prompt ve cevap İngilizce. Komut satırından: `PYTHONPATH=src .venv/bin/python -m hybridrag.rag "soru"`.
+
+## Deneyler
+
+```bash
+.venv/bin/python scripts/run_experiments.py --all          # E1-E7, tüm tablolar ve grafikler
+.venv/bin/python scripts/run_experiments.py --method bm25  # tek yöntem
+.venv/bin/python scripts/experiments_fatih.py --stage e4   # yalnız E4 (E5, E6 için de aynı)
+.venv/bin/python scripts/experiments_fatih.py --extra      # ek: bge-reranker-base
+```
+
+`--all` seed'lidir (SEED=42) ve sıfırdan çalışır; E4-E6 için `scripts/experiments_fatih.py`'yi de çağırır. Deney ve Ollama aynı anda çalışmaz (bellek): betik önce arama ve Cross-Encoder süreçlerini bitirir, Ollama'yı en sonda çağırır, bu yüzden E6 için Ollama'nın açık olması gerekir. Cross-Encoder skorları `results/cache_ce_pairs*.json` içinde saklanır (sorgu-doküman çifti başına); sıfırdan koşmak için bu dosyayı sil. E4'te 300 sorgu × 3 yöntem için yaklaşık 51 bin çift puanlanır, CPU'da ~20 dk sürer.
+
+E6 puanları elle verildiği için `results/e6_scores.csv` dosyası temiz klona kopyalanmalıdır; cevap değişirse (`cevap_sha` tutmazsa) `e6_rag.csv` o satırın puanını boş bırakır ve yeniden puanlanması gerekir.
+
+## Çıktılar (`results/`)
+
+| Dosya | İçerik |
+|---|---|
+| `summary.csv` | E1-E6 tüm satırlar (deney, grup, yöntem, ayar, metrikler) |
+| `e1_main.csv` | E1: BM25 / Dense / Hibrit, 300 sorgu |
+| `e2_subsets.csv`, `e2_overlap_thresholds.json` | E2: alt kümeler ve eşikler |
+| `e3_rrf_k.csv`, `e3_alpha.csv`, `e3_dev_protocol.csv` | E3: RRF k ve alpha taramaları, %20 ayar kümesi protokolü |
+| `e4_table.csv`, `e4_topn.csv`, `e4_wilcoxon.csv` | E4: 3 yöntem × CE yok/var, top_n = 10/20/50/100, Wilcoxon |
+| `e4_interp.csv`, `e4x_reranker.csv` | E4 ek: skor karışımı, bge-reranker-base |
+| `e5_latency.csv` | E5: ilk 100 sorgu, ortalama ve p95 ms |
+| `e6_rag.csv`, `e6_rag.jsonl`, `e6_scores.csv` | E6: 15 soru, cevap, kaynaklar, puanlar |
+| `e7_wilcoxon.csv` | E7: Wilcoxon p-değerleri (Bonferroni eşiğiyle) |
+| `run_config.json` | seed, model, k1, b, k, alpha listesi |
+| `figures/fig1_main.png` ... `fig6_per_query_diff.png` | Grafik 1-6 |
+
+## Sonuç özeti (SciFact test, 300 sorgu)
+
+| Yöntem | NDCG@10 | Recall@100 | MRR@10 |
+|---|---|---|---|
+| BM25 | 0,6879 | 0,9260 | 0,6499 |
+| Dense (bge-small) | 0,7057 | 0,9433 | 0,6725 |
+| Hibrit, RRF (k=60) | 0,7224 | 0,9633 | 0,6850 |
+| Hibrit, ağırlıklı (alpha=0,5) | 0,7353 | 0,9683 | 0,6946 |
+
+Alt kümelerde NDCG@10 (BM25 / Dense / RRF / ağırlıklı):
+
+| Küme | n | BM25 | Dense | RRF | Ağırlıklı |
+|---|---|---|---|---|---|
+| Düşük örtüşme (alt %25) | 86 | 0,300 | 0,404 | 0,379 | 0,394 |
+| Yüksek örtüşme (üst %25) | 76 | 0,963 | 0,924 | 0,961 | 0,971 |
+| Eş anlamlı (yeniden yazılmış) | 41 | 0,670 | 0,705 | 0,671 | 0,709 |
+
+İstatistiksel test (Wilcoxon, sorgu başına NDCG@10, Bonferroni ile 7 karşılaştırma için eşik p < 0,0071): Hibrit-RRF BM25'ten anlamlı olarak iyi (p = 0,0004), ağırlıklı hibrit de BM25'ten anlamlı olarak iyi (p = 1,3e-6). Hibritin dense'ten farkı Bonferroni eşiğini geçmiyor (RRF p = 0,16, ağırlıklı p = 0,021). Dense ile BM25 arasındaki fark da anlamlı değil (p = 0,23).
+
+Cross-Encoder (ms-marco-MiniLM-L-6-v2, top_n = 50) hibrit NDCG@10 değerini 0,7224'ten 0,6928'e düşürdü; hiçbir CE var/yok farkı Bonferroni sonrası anlamlı değil. Gecikme: hibrit arama ortalama 15 ms, hibrit + CE (top_n = 50) 1363 ms. E6'da 15 sorunun doğruluk ortalaması 2,53, kaynağa dayanma ortalaması 2,73 (1-3 ölçeği).
+
+## Deney ayrıntıları
+
+### Eş anlamlı sorgu seti
+
+`data/synonym_queries.jsonl`: SciFact test sorgularından elle seçtiğimiz 41 sorgu. Her birinde anahtar kelimeleri eş anlamlısıyla değiştirdik (ör. "deficiency" yerine "shortage", "mortality" yerine "death rates", "BAT" yerine "brown adipose tissue"). Aday kelimeleri kendimiz yazdık, LLM ya da WordNet çıktısı kullanmadık. Yeni sorgu orijinalin qrels'ini devralır. Alan: `id` (`syn_<orijinal id>`), `orig_id`, `original`, `text`.
+
+SciFact sorguları uzun cümleler; değişikliklerimiz her sorguda birkaç kelimeyi etkiliyor, bu yüzden BM25 beklediğimiz kadar düşmedi (orijinal 0,672, yeni 0,670). Bunu sonuçlarda olduğu gibi bırakıyoruz.
+
+### Düşük/yüksek örtüşme alt kümeleri
+
+Her sorgu için `overlap = |Q ∩ D| / |Q|` hesapladık. Q sorgunun, D alakalı dokümanın (başlık + metin) stem'lenmiş ve stop-word'süz terim kümesi; birden çok alakalı doküman varsa ortalama alınır. Alt %25 ve üst %25 (<= 0,40 ve >= 0,80) alındı. Sınırda eşit değerler olduğu için kümeler tam 75 değil, 86 ve 76 sorgu.
+
+### Ayar protokolü
+
+Test setinde parametre ayarı yapmadık: varsayılanlar (k=60, alpha=0,5) deneylerden önce sabitlendi. E3'teki taramalar duyarlılık analizi olarak tüm sorgularda raporlanıyor. Sorguların %20'sini (60 sorgu, seed 42) ayar kümesi yaptık; k ve alpha bu kümede seçildi, kalan 240 sorguda ölçüldü (`results/e3_dev_protocol.csv`). Ayar kümesinde seçilen alpha=0,8 test kümesinde varsayılandan kötü çıktı (0,723 / 0,745); küçük kümede seçilen ayara güvenmedik ve varsayılanı koruduk.
+
+### E6 puanlama kuralı
+
+15 soru (`data/rag_questions.jsonl`, 13 SciFact konulu, 2 korpus dışı). Her cevap için üç alan:
+
+- **Doğruluk (1-3):** 3 = cevap getirilen 5 kaynağa göre doğru ve eksiksiz (kaynaklarda yoksa doğru "bilmiyorum" da 3); 2 = kısmen doğru ya da eksik; 1 = yanlış ya da kaynakla çelişiyor.
+- **Kaynağa dayanma (1-3):** 3 = her iddia gösterilen kaynakta var, atıflar yerinde; 2 = çoğu dayanıyor ama atıf eksik ya da çıkarım zayıf; 1 = iddialar kaynakta yok.
+- **Halüsinasyon notu:** serbest metin; kaynakta bulunmayan bilgi, sayı ya da çelişki varsa yazılır. Sayısal iddialar kaynak metinde aranarak kontrol edildi.
+
+Puanlamayı tek kişi yaptı; ikinci puanlayıcı yok, puanlar öznel ve puanlayıcılar arası uyum ölçülmedi. Ollama'da `seed=42`, `temperature=0.1` kullanıyoruz; yine de iki koşuda bir cevabın sözcükleri hafifçe değişebiliyor.
+
+## Bilinen sorun: faiss + torch aynı süreçte çöküyor (macOS)
+
+`faiss` ve `torch` aynı süreçte yüklenince OpenMP çakışır: segfault (exit 139) ya da `OMP Error #15` görülür.
+
+- Dense sorgu kodlayıcı ve Cross-Encoder torch tarafında hep ayrı süreçte çalışır (`retrieval/encoder_cli.py`, `rerank/ce_cli.py`); FAISS ana süreçte kalır ve bu süreç torch import etmez.
+- Arama süreçleri `OMP_NUM_THREADS=1` ile çalıştırılır.
+- `KMP_DUPLICATE_LIB_OK=TRUE` KULLANMA: sessizce yanlış sonuç verebilir.
+- `tests/test_dense_faiss_torch_coexist.py` bu durumu regresyon testi olarak denetler.
+
+## Klasör yapısı
+
+```
+src/hybridrag/{config,base,types}.py   ortak ayarlar ve arayüzler (base.py imzaları değişmez)
+src/hybridrag/data/        yükleyici, ön işleme
+src/hybridrag/retrieval/   BM25 (kütüphane + sıfırdan), dense, RRF/ağırlıklı birleştirme, hibrit
+src/hybridrag/evaluation/  sıfırdan yazılmış metrikler (ranx ile testte doğrulanır)
+src/hybridrag/rerank/      Cross-Encoder
+src/hybridrag/rag/         prompt, Ollama istemcisi, RAG hattı
+api/  ui/                  FastAPI servisi, Streamlit arayüzü
+scripts/  tests/  results/  report/  data/{synonym_queries,rag_questions}.jsonl
+```
+
+Platform: macOS (Apple M2, 16 GB, yalnız CPU) üzerinde çalıştırıldı ve doğrulandı. Windows ve Linux'ta denenmedi.

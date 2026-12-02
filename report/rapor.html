@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Hibrit Arama Mimarisi (Sparse BM25 + Dense Embeddings) ve RAG Entegrasyonu</title>
+<style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm; @bottom-center { content: counter(page); font-family: "Times New Roman", serif; font-size: 9pt; } }
+@page :first { @bottom-center { content: none; } }
+* { box-sizing: border-box; }
+body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.42; color: #111; margin: 0; }
+h1 { font-size: 22pt; margin: 0 0 6pt; text-align: center; line-height: 1.2; }
+h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1px solid #444; padding-bottom: 2pt; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 7pt; text-align: justify; }
+.kapak { text-align: center; padding-top: 55mm; page-break-after: always; }
+.kapak .alt { font-size: 14pt; margin: 6pt 0 40pt; }
+.kapak table { margin: 0 auto 20pt; width: 120mm; }
+.kapak .kat { font-size: 12pt; margin-bottom: 30pt; }
+.sayfa { page-break-before: always; }
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 4pt; font-size: 9.5pt; line-height: 1.3; break-inside: avoid; table-layout: auto; }
+th, td { border: 1px solid #555; padding: 3pt 5pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { background: #e8e8e8; }
+td.s, th.s { text-align: right; white-space: nowrap; }
+.cap { font-size: 9.5pt; font-style: italic; margin: 2pt 0 10pt; text-align: left; }
+figure { margin: 8pt 0; text-align: center; break-inside: avoid; }
+figure img { max-width: 100%; height: auto; border: 1px solid #ccc; }
+figcaption { font-size: 9.5pt; font-style: italic; margin-top: 3pt; }
+.formul { text-align: center; margin: 6pt 0 8pt; font-style: italic; font-size: 11.5pt; }
+code { font-family: Menlo, Consolas, monospace; font-size: 9pt; }
+pre { font-family: Menlo, Consolas, monospace; font-size: 8.5pt; background: #f4f4f4; border: 1px solid #ccc; padding: 5pt; white-space: pre-wrap; break-inside: avoid; }
+ul, ol { margin: 0 0 7pt; padding-left: 18pt; }
+li { margin-bottom: 2pt; }
+.imza { font-size: 10pt; }
+.ikili { display: flex; gap: 6pt; }
+.ikili figure { flex: 1; }
+.icindekiler li { list-style: none; margin: 0; }
+.icindekiler ul { padding-left: 0; }
+</style>
+</head>
+<body>
+
+<section class="kapak">
+  <h1>Hibrit Arama Mimarisi (Sparse BM25 + Dense Embeddings) ve RAG Entegrasyonu</h1>
+  <div class="alt">BM25, yoğun vektör araması, RRF birleştirme, Cross-Encoder yeniden sıralama ve kaynaklı cevap üretimi</div>
+  <div class="kat"><b>Kategori:</b> Anlamsal Arama ve Bağlantı Analizi</div>
+  <table>
+    <tr><th>Öğrenci</th><th>Numara</th><th>Sorumluluk</th></tr>
+    <tr><td>Yağız Işık (ekip lideri)</td><td>2309111025</td><td>Modül 1</td></tr>
+    <tr><td>Fatih Kuruçay</td><td>2309011003</td><td>Modül 2</td></tr>
+  </table>
+  <div class="imza">Teknik proje raporu · Aralık 2026</div>
+</section>
+
+<h2 style="margin-top:0">İçindekiler</h2>
+<div class="icindekiler">
+<ul>
+<li>1. Giriş ve amaç</li>
+<li>2. Sistem mimarisi ve görev dağılımı</li>
+<li>3. Veri ve ön işleme (Modül 1, Yağız Işık)</li>
+<li>4. BM25 (Modül 1, Yağız Işık)</li>
+<li>5. Yoğun (dense) arama (Modül 1, Yağız Işık)</li>
+<li>6. RRF ve ağırlıklı birleştirme (Modül 1, Yağız Işık)</li>
+<li>7. Cross-Encoder ile yeniden sıralama (Modül 2, Fatih Kuruçay)</li>
+<li>8. RAG: kaynaklı cevap üretimi (Modül 2, Fatih Kuruçay)</li>
+<li>9. API ve arayüz (Modül 2, Fatih Kuruçay)</li>
+<li>10. Deney düzeneği</li>
+<li>11. Bulgular: E1, E2, E3, E7 (Modül 1, Yağız Işık)</li>
+<li>12. Bulgular: E4, E5, E6 (Modül 2, Fatih Kuruçay)</li>
+<li>13. Tartışma</li>
+<li>14. Sınırlılıklar</li>
+<li>15. Katkı tablosu</li>
+<li>16. Kaynakça</li>
+</ul>
+</div>
+
+<h2>1. Giriş ve amaç</h2>
+<p>Bilimsel makale özetlerinde arama yaparken tek bir yöntem her sorguda iyi çalışmıyor. BM25 gibi kelime eşleşmesine dayanan yöntemler, sorgudaki terimlerin dokümanda aynen geçtiği durumlarda çok iyi sonuç veriyor. Sorgu ile doküman aynı şeyi farklı kelimelerle anlatıyorsa dokümanı kaçırabiliyorlar. Yoğun (dense) vektör araması ise anlamca yakın metinleri bulabiliyor, buna karşılık gen, ilaç adı ve kısaltma gibi nadir terimlerde zayıf kalabiliyor.</p>
+<p><i>Veri seti SciFact (BEIR), bilimsel/biyotıp ve sağlık alanından iddialar ve makale özetleri içerir. Yöntem (BM25, dense, RRF, RAG) alan bağımsızdır; proje yönergesi 4.1'de belirli bir alan şartı yoktur, SciFact seçimimizdir.</i></p>
+<p>Bu projede iki yöntemi birleştiren bir hibrit arama hattı kurduk. Üstüne bir Cross-Encoder ile yeniden sıralama ve yerel bir dil modeliyle kaynaklı cevap üretimi (RAG) ekledik. Hattın tamamını BEIR içindeki SciFact veri setinde (5183 doküman, 300 test sorgusu) ölçtük. Projenin amaçları şunlar:</p>
+<ol>
+<li>BM25, dense ve hibrit yöntemleri aynı veri, aynı ön işleme ve aynı metriklerle karşılaştırmak.</li>
+<li>Hibritin hangi sorgu türlerinde (düşük kelime örtüşmesi, eş anlamlı sorgu) fark yarattığını görmek ve farkın istatistiksel olarak anlamlı olup olmadığını test etmek.</li>
+<li>Cross-Encoder'ın ilk aşama sıralamasına katkısını ve gecikme maliyetini ölçmek.</li>
+<li>Bulunan dokümanlarla soruya atıflı cevap veren, çalıştırılabilir bir API ve arayüz sunmak.</li>
+</ol>
+<p>Çalışmayı iki modüle böldük. <b>Modül 1</b> (Yağız Işık) veri, ön işleme, BM25, dense arama, birleştirme, değerlendirme metrikleri ve E1, E2, E3, E7 deneylerini kapsıyor. <b>Modül 2</b> (Fatih Kuruçay) Cross-Encoder, RAG, API, arayüz ve E4, E5, E6 deneylerini kapsıyor. Raporda her bölüm başlığında sorumlu kişiyi belirttik, sonda da katkı tablosu var.</p>
+<p>Tüm sayılar <code>results/</code> klasöründeki dosyalardan alındı ve <code>scripts/run_experiments.py --all</code> komutuyla baştan üretilebiliyor (seed 42).</p>
+
+<h2>2. Sistem mimarisi ve görev dağılımı</h2>
+<p>Sorgu önce BM25 ve dense arama tarafından ayrı ayrı işleniyor, iki sıralama RRF ile birleşiyor. İstenirse ilk 50 aday Cross-Encoder ile yeniden puanlanıyor. RAG modunda ilk 5 doküman numaralı kaynak olarak dil modeline veriliyor. API ve arayüz bu parçaların hepsini dışarı açıyor.</p>
+<figure>
+<svg width="640" height="250" viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg" font-family="Times New Roman, serif" font-size="12">
+  <defs><marker id="ok" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>
+  <rect x="5" y="95" width="80" height="44" fill="#fff" stroke="#333"/><text x="45" y="122" text-anchor="middle">Sorgu</text>
+  <rect x="120" y="40" width="120" height="44" fill="#dfe9f5" stroke="#333"/><text x="180" y="60" text-anchor="middle">BM25</text><text x="180" y="75" text-anchor="middle" font-size="10">Modül 1</text>
+  <rect x="120" y="150" width="120" height="44" fill="#dfe9f5" stroke="#333"/><text x="180" y="170" text-anchor="middle">Dense (bge-small)</text><text x="180" y="185" text-anchor="middle" font-size="10">Modül 1</text>
+  <rect x="275" y="95" width="100" height="44" fill="#dfe9f5" stroke="#333"/><text x="325" y="115" text-anchor="middle">RRF</text><text x="325" y="130" text-anchor="middle" font-size="10">Modül 1</text>
+  <rect x="410" y="95" width="110" height="44" fill="#f5e8d8" stroke="#333"/><text x="465" y="113" text-anchor="middle">Cross-Encoder</text><text x="465" y="128" text-anchor="middle" font-size="10">Modül 2 (isteğe bağlı)</text>
+  <rect x="545" y="40" width="90" height="44" fill="#f5e8d8" stroke="#333"/><text x="590" y="60" text-anchor="middle">API / Arayüz</text><text x="590" y="75" text-anchor="middle" font-size="10">Modül 2</text>
+  <rect x="545" y="150" width="90" height="44" fill="#f5e8d8" stroke="#333"/><text x="590" y="170" text-anchor="middle">RAG (qwen2.5)</text><text x="590" y="185" text-anchor="middle" font-size="10">Modül 2</text>
+  <g stroke="#333" fill="none" marker-end="url(#ok)">
+    <path d="M85,110 L120,70"/><path d="M85,125 L120,170"/>
+    <path d="M240,62 L275,108"/><path d="M240,172 L275,126"/>
+    <path d="M375,117 L410,117"/>
+    <path d="M520,105 L545,70"/><path d="M520,130 L545,170"/>
+  </g>
+  <text x="320" y="235" text-anchor="middle" font-size="11">Şekil 1. Arama hattı. Mavi: Modül 1, turuncu: Modül 2.</text>
+</svg>
+</figure>
+<table>
+<tr><th>Parça</th><th>Dosya</th><th>Sorumlu</th></tr>
+<tr><td>Veri yükleme, ön işleme</td><td><code>src/hybridrag/data/</code></td><td>Yağız Işık</td></tr>
+<tr><td>BM25 (kütüphaneli ve sıfırdan)</td><td><code>retrieval/bm25.py</code>, <code>bm25_scratch.py</code></td><td>Yağız Işık</td></tr>
+<tr><td>Dense arama, FAISS</td><td><code>retrieval/dense.py</code>, <code>encoder_cli.py</code></td><td>Yağız Işık</td></tr>
+<tr><td>RRF ve ağırlıklı birleştirme</td><td><code>retrieval/fusion.py</code>, <code>hybrid.py</code></td><td>Yağız Işık</td></tr>
+<tr><td>Metrikler</td><td><code>evaluation/metrics.py</code></td><td>Yağız Işık</td></tr>
+<tr><td>E1, E2, E3, E7 betikleri</td><td><code>scripts/experiments_yagiz.py</code>, <code>run_experiments.py</code></td><td>Yağız Işık</td></tr>
+<tr><td>Cross-Encoder</td><td><code>rerank/</code></td><td>Fatih Kuruçay</td></tr>
+<tr><td>RAG</td><td><code>rag/</code></td><td>Fatih Kuruçay</td></tr>
+<tr><td>API, arayüz</td><td><code>api/</code>, <code>ui/app.py</code></td><td>Fatih Kuruçay</td></tr>
+<tr><td>E4, E5, E6 betiği</td><td><code>scripts/experiments_fatih.py</code></td><td>Fatih Kuruçay</td></tr>
+</table>
+<p class="cap">Tablo 1. Kod yapısı ve sorumluluklar.</p>
+
+<h2>3. Veri ve ön işleme <small>(Modül 1, Yağız Işık)</small></h2>
+<p><b>Veri seti.</b> BEIR/SciFact test bölümünü kullandık: 5183 bilimsel makale özeti (başlık ve metin), 300 sorgu ve ikili ilgi etiketleri (qrels). Sorgular makalelerden çıkarılmış kısa bilimsel iddia cümleleri. Veri <code>ir_datasets</code> ile indirilip yerel JSONL dosyalarına yazılıyor, repoda tutulmuyor.</p>
+<p><b>Ön işleme.</b> BM25 için aynı fonksiyonu hem dokümana hem sorguya uyguluyoruz: küçük harfe çevirme, harf ve rakam dışındaki karakterleri atma, İngilizce stop-word listesini (NLTK) atma ve Snowball stemmer ile kök bulma. Dense modele ham metin veriyoruz, kendi alt kelime ayrıştırıcısı çalışıyor. Doküman metni başlık ve özetin birleşiminden oluşuyor.</p>
+
+<h2>4. BM25 <small>(Modül 1, Yağız Işık)</small></h2>
+<p>BM25, bir sorgu terimi <i>t</i> için dokümandaki sıklığı ve terimin nadirliğini birleştiren bir skor veriyor:</p>
+<div class="formul">skor(D, Q) = Σ<sub>t∈Q</sub> IDF(t) · f(t,D)·(k<sub>1</sub>+1) / ( f(t,D) + k<sub>1</sub>·(1 − b + b·|D|/avgdl) )</div>
+<p>Burada f(t,D) terimin D'deki sıklığı, |D| doküman uzunluğu, avgdl ortalama doküman uzunluğu. Parametreleri k<sub>1</sub> = 1,2 ve b = 0,75 aldık ve deneylerden önce sabitledik. BM25'i iki şekilde kurduk: <code>rank_bm25</code> kütüphanesiyle ve formülü sıfırdan kodlayarak. İki gerçekleştirimin sıralamalarının ve skorlarının aynı çıktığını testle doğruladık (<code>tests/test_bm25.py</code>).</p>
+<p>Kendi incelememizde BM25, 300 sorgunun 46'sında NDCG@10 = 0 verdi; 21 sorguda ilgili doküman ilk 100'e girmedi. Rastgele seçtiğimiz 5 başarısız sorguya tek tek baktık (<code>results/notes_bm25_failures.md</code>). Hepsinde aynı neden vardı: sorgudaki kelimeler ilgili dokümanda geçmiyordu. Örneğin sorguda "monocyte" geçerken ilgili makale "myeloid" ve "macrophage" kelimelerini kullanıyordu.</p>
+
+<h2>5. Yoğun (dense) arama <small>(Modül 1, Yağız Işık)</small></h2>
+<p>Dense arama için <code>BAAI/bge-small-en-v1.5</code> modelini kullandık (384 boyutlu vektör). Dokümanlar bir kez kodlanıp <code>indexes/embeddings/</code> altında saklanıyor. Sorgular modelin önerdiği önekle kodlanıyor: <i>"Represent this sentence for searching relevant passages: "</i>. Dokümanlara önek eklenmiyor. Vektörler normalize edildiği için iç çarpım kosinüs benzerliğine eşit; FAISS <code>IndexFlatIP</code> ile tam (yaklaşık olmayan) arama yapıyoruz. Karşılaştırma için <code>all-MiniLM-L6-v2</code> modelini de denedik (NDCG@10 0,6484, bge-small 0,7057).</p>
+<p><b>Karşılaştığımız sorun (R1).</b> macOS'ta <code>faiss</code> ve <code>torch</code> aynı süreçte yüklenince OpenMP çakışması yüzünden süreç çöküyor (segfault ya da <code>OMP Error #15</code>). <code>KMP_DUPLICATE_LIB_OK=TRUE</code> ile susturmak sessizce yanlış sonuç verebileceği için bunu kullanmadık. Bunun yerine torch'u hep ayrı bir süreçte çalıştırdık (<code>encoder_cli.py</code>, JSON satırlarıyla haberleşme), FAISS ana süreçte kaldı ve arama süreçleri <code>OMP_NUM_THREADS=1</code> ile açılıyor. Aynı çözümü Cross-Encoder için de uyguladık. <code>tests/test_dense_faiss_torch_coexist.py</code> bu durumu regresyon testi olarak denetliyor.</p>
+
+<h2>6. RRF ve ağırlıklı birleştirme <small>(Modül 1, Yağız Işık)</small></h2>
+<p>İki sıralamayı birleştirmek için iki yol denedik. Birincisi <b>Reciprocal Rank Fusion</b>: yalnızca sıraya bakıyor, skor ölçeği farkından etkilenmiyor.</p>
+<div class="formul">RRF(d) = Σ<sub>i</sub> 1 / ( k + sıra<sub>i</sub>(d) )</div>
+<p>Burada sıra<sub>i</sub>(d), d'nin i. yöntemdeki sırası (1'den başlar), k = 60. İkincisi <b>ağırlıklı skor birleştirme</b>: her yöntemin skorlarını sorgu başına min-max ile [0, 1] aralığına çekip topluyoruz:</p>
+<div class="formul">skor(d) = (1 − α) · BM25<sub>norm</sub>(d) + α · Dense<sub>norm</sub>(d)</div>
+<p>Bir doküman listelerden birinde yoksa o listeden 0 alıyor. Varsayılanlar k = 60 ve α = 0,5; ikisi de deneylerden önce belirlendi. Her yöntem birleştirmeden önce 100 doküman döndürüyor. Hibrit sınıfı iki aramayı seri ya da iki iş parçacığıyla paralel çalıştırabiliyor.</p>
+
+<h2>7. Cross-Encoder ile yeniden sıralama <small>(Modül 2, Fatih Kuruçay)</small></h2>
+<p>Cross-Encoder sorguyu ve dokümanı birlikte modele verip tek bir ilgi skoru üretiyor. Bi-encoder'dan (dense) daha pahalı ama genelde daha isabetli bir yöntem, bu yüzden yalnızca ilk aşamanın en iyi <i>top_n</i> adayına uyguluyoruz. Model olarak <code>cross-encoder/ms-marco-MiniLM-L-6-v2</code> kullandık (maksimum 512 token, CPU). Adaylar ilk aşamadaki sırayla alınıyor, her (sorgu, doküman) çifti puanlanıyor ve skora göre yeniden sıralanıyor. R1 sorunu yüzünden model ayrı süreçte çalışıyor (<code>rerank/ce_cli.py</code>). Deneylerde çift başına skorları <code>results/cache_ce_pairs.json</code> dosyasında sakladık; skor yalnızca çiftin fonksiyonu olduğu için aday listesi değişse de geçerli kalıyor.</p>
+<p>Ek olarak iki şey denedik: Cross-Encoder skoruyla ilk aşama skorunun karışımı (<code>e4_interp.csv</code>) ve daha büyük <code>BAAI/bge-reranker-base</code> modeli (<code>e4x_reranker.csv</code>).</p>
+
+<h2>8. RAG: kaynaklı cevap üretimi <small>(Modül 2, Fatih Kuruçay)</small></h2>
+<p>Soru geldiğinde hibrit arama ve Cross-Encoder ile en iyi 5 doküman seçiliyor ve numaralı kaynak olarak prompta konuyor (her kaynak en fazla 1200 karakter). Cevabı Ollama üzerinden yerel çalışan <code>qwen2.5:3b</code> modeli üretiyor (<code>temperature = 0,1</code>, <code>seed = 42</code>). Prompt şunları istiyor: yalnızca verilen kaynakları kullan, cümle içinde [1], [2] gibi atıf yap, kaynakların neyi gösterdiğini ve neyi göstermediğini söyle, hiçbir kaynak soruyla ilgili değilse "I don't know based on the provided sources." yaz, en fazla 4 cümle yaz.</p>
+<p>Prompt ve cevabı İngilizce tuttuk, çünkü Türkçe promptta 3 milyar parametreli modelin çıktısı kalitesizdi. Model boyutunu 16 GB belleğe sığması için 3B seçtik.</p>
+
+<h2>9. API ve arayüz <small>(Modül 2, Fatih Kuruçay)</small></h2>
+<p>API FastAPI ile yazıldı. Uç noktalar: <code>/search</code> (yöntem seçimi, isteğe bağlı rerank), <code>/compare</code> (üç yöntemi yan yana döndürür) ve <code>/ask</code> (RAG cevabı ve kaynakları). <code>HRAG_BACKEND=real</code> ile gerçek hat (5183 doküman), varsayılan <code>mock</code> ile küçük örnek veri açılıyor; testler mock ile koşuyor. Arayüz Streamlit ile yazıldı ve üç sekme içeriyor: Arama, Karşılaştırma, RAG.</p>
+<div class="ikili">
+<figure><img src="../docs/screens/karsilastirma.png" alt="Karşılaştırma sekmesi"><figcaption>Şekil 2. Karşılaştırma sekmesi: üç yöntem yan yana.</figcaption></figure>
+<figure><img src="../docs/screens/rag.png" alt="RAG sekmesi"><figcaption>Şekil 3. RAG sekmesi: atıflı cevap ve kaynaklar.</figcaption></figure>
+</div>
+
+<h2 class="sayfa" style="margin-top:0">10. Deney düzeneği</h2>
+<table>
+<tr><th>Yöntem</th><th>Ayar</th></tr>
+<tr><td>BM25</td><td>k<sub>1</sub> = 1,2; b = 0,75; küçük harf, stop-word atma, Snowball stem</td></tr>
+<tr><td>Dense</td><td>BAAI/bge-small-en-v1.5, FAISS IndexFlatIP, kosinüs</td></tr>
+<tr><td>Hibrit (RRF)</td><td>k = 60</td></tr>
+<tr><td>Hibrit (ağırlıklı)</td><td>min-max, α = 0,5</td></tr>
+<tr><td>Cross-Encoder</td><td>ms-marco-MiniLM-L-6-v2, ilk <i>top_n</i> aday</td></tr>
+<tr><td>RAG</td><td>qwen2.5:3b, 5 kaynak, temperature 0,1, seed 42</td></tr>
+</table>
+<p class="cap">Tablo 2. Yöntemler ve ayarlar.</p>
+<p><b>Metrikler.</b> NDCG@10 (ana metrik), Recall@100, MRR@10 ve Precision@5. Hepsini kendimiz yazdık ve <code>ranx</code> ile testte karşılaştırdık. SciFact etiketleri ikili olduğu için doğrusal ve üstel kazanç formülleri aynı sonucu veriyor.</p>
+<p><b>Alt kümeler.</b> Her sorgu için overlap = |Q ∩ D| / |Q| hesapladık; Q sorgunun, D ilgili dokümanın (stem'li, stop-word'süz) terim kümesi, birden fazla ilgili doküman varsa ortalama alındı. Alt %25 (overlap ≤ 0,40) 86 sorgu, üst %25 (≥ 0,80) 76 sorgu verdi; eşit değerler yüzünden kümeler 75'ten biraz büyük. Eş anlamlı küme için 41 sorgunun anahtar kelimelerini elle eş anlamlılarıyla değiştirdik (<code>data/synonym_queries.jsonl</code>), orijinal sorgunun qrels'ini aynen kullandık.</p>
+<p><b>İstatistik.</b> Sorgu başına NDCG@10 üzerinde eşli Wilcoxon işaretli sıra testi; çoklu karşılaştırma için Bonferroni (E7'de 7 karşılaştırma, eşik 0,0071; E4'te 6 karşılaştırma, eşik 0,0083).</p>
+<p><b>Ayar protokolü.</b> Parametre ayarını test setinde yapmadık. Sorguların %20'sini (60 sorgu, seed 42) ayar kümesi olarak ayırdık, k ve α bu kümede seçildi, kalan 240 sorguda ölçüldü.</p>
+<p><b>Ortam.</b> Apple M2, 16 GB bellek, yalnızca CPU, macOS, Python 3.11, seed 42.</p>
+
+<h2>11. Bulgular: E1, E2, E3, E7 <small>(Modül 1, Yağız Işık)</small></h2>
+<h3>E1: ana karşılaştırma</h3>
+<table>
+<tr><th>Yöntem</th><th class="s">NDCG@10</th><th class="s">Recall@100</th><th class="s">MRR@10</th><th class="s">Precision@5</th></tr>
+<tr><td>BM25</td><td class="s">0,6879</td><td class="s">0,9260</td><td class="s">0,6499</td><td class="s">0,1600</td></tr>
+<tr><td>Dense (bge-small)</td><td class="s">0,7057</td><td class="s">0,9433</td><td class="s">0,6725</td><td class="s">0,1693</td></tr>
+<tr><td>Hibrit, RRF (k = 60)</td><td class="s">0,7224</td><td class="s">0,9633</td><td class="s">0,6850</td><td class="s">0,1727</td></tr>
+<tr><td>Hibrit, ağırlıklı (α = 0,5)</td><td class="s">0,7353</td><td class="s">0,9683</td><td class="s">0,6946</td><td class="s">0,1747</td></tr>
+</table>
+<p class="cap">Tablo 3. E1, 300 sorgu (<code>results/e1_main.csv</code>).</p>
+<p>İki hibrit de dört metrikte BM25 ve dense'ten önde. Dense, 300 sorgunun 72'sinde BM25'ten, 56'sında BM25 dense'ten daha iyi çıktı, 172'sinde eşit kaldı; yani iki yöntem birbirini tamamlıyor. Dense'in kazandığı sorgularda ilgili makale farklı kelimelerle aynı konuyu anlatıyordu (ör. sorguda "vitamin D deficiency … term of delivery", makalede "25-hydroxyvitamin D … pregnancy"). BM25'in kazandığı sorgularda nadir terimler vardı (ör. "ivermectin", "onchocerciasis", "CCL19"). Bu açıklamalar sorgu ve ilgili doküman metnine bakarak yaptığımız yorumdur; dense'in getirdiği ilk dokümanları tek tek açıp doğrulamadık.</p>
+<figure><img src="../results/figures/fig1_main.png" style="width:55%" alt="Grafik 1"><figcaption>Grafik 1. Yöntemlere göre NDCG@10.</figcaption></figure>
+
+<h3>E2: alt kümeler</h3>
+<table>
+<tr><th>Küme</th><th class="s">n</th><th class="s">BM25</th><th class="s">Dense</th><th class="s">RRF</th><th class="s">Ağırlıklı</th></tr>
+<tr><td>Düşük örtüşme (alt %25)</td><td class="s">86</td><td class="s">0,300</td><td class="s">0,404</td><td class="s">0,379</td><td class="s">0,394</td></tr>
+<tr><td>Yüksek örtüşme (üst %25)</td><td class="s">76</td><td class="s">0,963</td><td class="s">0,924</td><td class="s">0,961</td><td class="s">0,971</td></tr>
+<tr><td>Eş anlamlı, orijinal sorgu</td><td class="s">41</td><td class="s">0,672</td><td class="s">0,723</td><td class="s">0,703</td><td class="s">0,745</td></tr>
+<tr><td>Eş anlamlı, yeniden yazılmış</td><td class="s">41</td><td class="s">0,670</td><td class="s">0,705</td><td class="s">0,671</td><td class="s">0,709</td></tr>
+</table>
+<p class="cap">Tablo 4. E2, NDCG@10 (<code>results/e2_subsets.csv</code>).</p>
+<p>Düşük örtüşmede BM25 belirgin düşüyor (0,300); dense 0,404 ile en iyisi. Hibritler bu kümede dense'in biraz altında kalıyor ama Recall@100'de en yüksekler (RRF 0,884, ağırlıklı 0,901; BM25 0,754, dense 0,826). Yüksek örtüşmede durum tersine dönüyor: BM25 0,963, dense 0,924; ağırlıklı hibrit 0,971 ile yine en iyi. Eş anlamlı sette beklediğimiz büyük BM25 düşüşünü görmedik (0,672'den 0,670'e). SciFact sorguları uzun cümleler ve biz her sorguda yalnızca birkaç kelimeyi değiştirdik, kalan terimler BM25 için yetmeye devam etti. Bu sonucu olduğu gibi bıraktık.</p>
+<figure><img src="../results/figures/fig2_subsets.png" style="width:85%" alt="Grafik 2"><figcaption>Grafik 2. Alt kümelerde NDCG@10.</figcaption></figure>
+
+<h3>E3: birleştirme ayarları</h3>
+<table>
+<tr><th>RRF k</th><th class="s">10</th><th class="s">30</th><th class="s">60</th><th class="s">100</th></tr>
+<tr><td>NDCG@10</td><td class="s">0,7313</td><td class="s">0,7276</td><td class="s">0,7224</td><td class="s">0,7222</td></tr>
+</table>
+<table>
+<tr><th>α</th><th class="s">0</th><th class="s">0,2</th><th class="s">0,4</th><th class="s">0,5</th><th class="s">0,6</th><th class="s">0,8</th><th class="s">1</th></tr>
+<tr><td>NDCG@10</td><td class="s">0,6879</td><td class="s">0,7155</td><td class="s">0,7342</td><td class="s">0,7353</td><td class="s">0,7307</td><td class="s">0,7229</td><td class="s">0,7057</td></tr>
+</table>
+<p class="cap">Tablo 5. E3, k ve α taramaları (<code>e3_rrf_k.csv</code>, <code>e3_alpha.csv</code>; α = 0 yalnız BM25, α = 1 yalnız dense).</p>
+<p>k büyüdükçe NDCG@10 hafifçe düşüyor, fark küçük. α eğrisi ortada tepe yapıyor.</p>
+<table>
+<tr><th>Yöntem</th><th>Ayar</th><th class="s">Ayar kümesi (60)</th><th class="s">Test (240)</th></tr>
+<tr><td>RRF</td><td>k = 60 (varsayılan)</td><td class="s">0,7048</td><td class="s">0,7268</td></tr>
+<tr><td>RRF</td><td>k = 10 (ayar kümesinde seçildi)</td><td class="s">0,7094</td><td class="s">0,7368</td></tr>
+<tr><td>Ağırlıklı</td><td>α = 0,5 (varsayılan)</td><td class="s">0,6982</td><td class="s">0,7446</td></tr>
+<tr><td>Ağırlıklı</td><td>α = 0,8 (ayar kümesinde seçildi)</td><td class="s">0,7226</td><td class="s">0,7230</td></tr>
+</table>
+<p class="cap">Tablo 6. Ayar kümesi protokolü, NDCG@10 (<code>e3_dev_protocol.csv</code>).</p>
+<p>Küçük bir kümede seçilen ayar tutarlı bir kazanç getirmedi: α = 0,8 test kümesinde varsayılandan kötü çıktı, k = 10 ise biraz iyi. Bu yüzden varsayılanları (k = 60, α = 0,5) koruduk.</p>
+
+<h3>E7: istatistiksel anlamlılık</h3>
+<table>
+<tr><th>Karşılaştırma</th><th>Küme</th><th class="s">Ort. fark</th><th class="s">Kazanan / kaybeden</th><th class="s">p</th><th>Anlamlı</th></tr>
+<tr><td>RRF − BM25</td><td>tüm</td><td class="s">+0,0345</td><td class="s">69 / 23</td><td class="s">0,0004</td><td>evet</td></tr>
+<tr><td>RRF − Dense</td><td>tüm</td><td class="s">+0,0167</td><td class="s">61 / 43</td><td class="s">0,159</td><td>hayır</td></tr>
+<tr><td>Ağırlıklı − BM25</td><td>tüm</td><td class="s">+0,0474</td><td class="s">73 / 22</td><td class="s">1,3e-6</td><td>evet</td></tr>
+<tr><td>Ağırlıklı − Dense</td><td>tüm</td><td class="s">+0,0296</td><td class="s">60 / 42</td><td class="s">0,021</td><td>hayır</td></tr>
+<tr><td>Dense − BM25</td><td>tüm</td><td class="s">+0,0178</td><td class="s">72 / 56</td><td class="s">0,233</td><td>hayır</td></tr>
+<tr><td>RRF − BM25</td><td>eş anlamlı (yeni)</td><td class="s">+0,0017</td><td class="s">12 / 6</td><td class="s">0,663</td><td>hayır</td></tr>
+<tr><td>Dense − BM25</td><td>eş anlamlı (yeni)</td><td class="s">+0,0350</td><td class="s">13 / 8</td><td class="s">0,465</td><td>hayır</td></tr>
+</table>
+<p class="cap">Tablo 7. E7, Wilcoxon testi, Bonferroni eşiği p &lt; 0,0071 (<code>results/e7_wilcoxon.csv</code>).</p>
+<p>Her iki hibrit de BM25'ten istatistiksel olarak anlamlı ölçüde iyi. Hibritin dense'e üstünlüğü ise Bonferroni düzeltmesinden sonra anlamlı değil; bu farkı kesin diye sunmuyoruz. RRF, sorguların 69'unda BM25'i geçiyor, 23'ünde BM25'e yeniliyor, 208'inde eşit kalıyor (Grafik 3).</p>
+<figure><img src="../results/figures/fig6_per_query_diff.png" style="width:75%" alt="Grafik 3"><figcaption>Grafik 3. Sorgu başına NDCG@10 farkı (RRF − BM25).</figcaption></figure>
+
+<h2>12. Bulgular: E4, E5, E6 <small>(Modül 2, Fatih Kuruçay)</small></h2>
+<h3>E4: Cross-Encoder'ın katkısı</h3>
+<table>
+<tr><th>Cross-Encoder</th><th class="s">BM25</th><th class="s">Dense</th><th class="s">Hibrit (RRF)</th></tr>
+<tr><td>Yok</td><td class="s">0,6879</td><td class="s">0,7057</td><td class="s">0,7224</td></tr>
+<tr><td>Var, top_n = 10</td><td class="s">0,6975</td><td class="s">0,7011</td><td class="s">0,7116</td></tr>
+<tr><td>Var, top_n = 20</td><td class="s">0,6983</td><td class="s">0,7039</td><td class="s">0,7028</td></tr>
+<tr><td>Var, top_n = 50</td><td class="s">0,6878</td><td class="s">0,6978</td><td class="s">0,6928</td></tr>
+<tr><td>Var, top_n = 100</td><td class="s">0,6878</td><td class="s">0,6919</td><td class="s">0,6866</td></tr>
+</table>
+<p class="cap">Tablo 8. E4, NDCG@10, 300 sorgu (<code>e4_table.csv</code>, <code>e4_topn.csv</code>). Recall@100 yeniden sıralamadan etkilenmediği için ilk aşamayla aynı (0,9260 / 0,9433 / 0,9633).</p>
+<p>Beklentimizin tersine ms-marco-MiniLM Cross-Encoder'ı hibrit sıralamanın NDCG@10 değerini düşürdü; en iyi durum top_n = 10 (0,7224'ten 0,7116'ya). BM25'te küçük bir artış görüldü (top_n = 20'de +0,0105). Hiçbiri anlamlı değil:</p>
+<table>
+<tr><th>Yöntem</th><th class="s">top_n</th><th class="s">Ort. fark</th><th class="s">Kazanan / kaybeden</th><th class="s">p</th><th>Anlamlı</th></tr>
+<tr><td>BM25</td><td class="s">20</td><td class="s">+0,0105</td><td class="s">58 / 46</td><td class="s">0,371</td><td>hayır</td></tr>
+<tr><td>BM25</td><td class="s">50</td><td class="s">0,0000</td><td class="s">55 / 51</td><td class="s">0,833</td><td>hayır</td></tr>
+<tr><td>Dense</td><td class="s">20</td><td class="s">−0,0017</td><td class="s">46 / 56</td><td class="s">0,671</td><td>hayır</td></tr>
+<tr><td>Dense</td><td class="s">50</td><td class="s">−0,0079</td><td class="s">53 / 60</td><td class="s">0,596</td><td>hayır</td></tr>
+<tr><td>Hibrit</td><td class="s">20</td><td class="s">−0,0196</td><td class="s">51 / 65</td><td class="s">0,227</td><td>hayır</td></tr>
+<tr><td>Hibrit</td><td class="s">50</td><td class="s">−0,0296</td><td class="s">53 / 71</td><td class="s">0,094</td><td>hayır</td></tr>
+</table>
+<p class="cap">Tablo 9. E4, Cross-Encoder var / yok farkı, Wilcoxon, Bonferroni eşiği 0,0083 (<code>e4_wilcoxon.csv</code>).</p>
+<p>Ek denemelerde iki şey işe yaradı. Cross-Encoder skoru ile ilk aşama skorunu karıştırınca (λ = 0,25 ve 0,5, top_n = 50) hibrit 0,7337 ve 0,7339 oldu; bu sadece Cross-Encoder'ı kullanmaktan (0,6928) çok daha iyi ve RRF'in 0,7224'ünün üstünde. Daha büyük <code>bge-reranker-base</code> modeli hibritte top_n = 20 ile 0,7298 verdi (RRF 0,7224). Bu iki sonucu ana tabloya koymadık, çünkü ayarlarını (λ, model) sonuçlara bakarak seçtik ve test kümesinde ayrı doğrulamadık. Olası bir neden, SciFact iddia cümlelerinin ms-marco'daki soru-cevap yapısından farklı olması; bunu denemedik, tahmin olarak bırakıyoruz.</p>
+<figure><img src="../results/figures/fig4_rerank.png" style="width:100%" alt="Grafik 4"><figcaption>Grafik 4. Cross-Encoder yok / var ve top_n taraması, NDCG@10.</figcaption></figure>
+
+<h3>E5: gecikme</h3>
+<table>
+<tr><th>Hat</th><th class="s">top_n</th><th class="s">Ortalama (ms)</th><th class="s">p95 (ms)</th></tr>
+<tr><td>BM25</td><td class="s">-</td><td class="s">4,0</td><td class="s">7,0</td></tr>
+<tr><td>Dense</td><td class="s">-</td><td class="s">9,5</td><td class="s">10,9</td></tr>
+<tr><td>Hibrit</td><td class="s">-</td><td class="s">15,4</td><td class="s">20,9</td></tr>
+<tr><td>Hibrit + CE</td><td class="s">10</td><td class="s">311</td><td class="s">370</td></tr>
+<tr><td>Hibrit + CE</td><td class="s">20</td><td class="s">620</td><td class="s">745</td></tr>
+<tr><td>Hibrit + CE</td><td class="s">50</td><td class="s">1363</td><td class="s">1638</td></tr>
+<tr><td>Hibrit + CE</td><td class="s">100</td><td class="s">2462</td><td class="s">2929</td></tr>
+</table>
+<p class="cap">Tablo 10. E5, ilk 100 sorgu, CPU (<code>e5_latency.csv</code>; BM25 + CE ve dense + CE satırları da dosyada).</p>
+<p>Cross-Encoder süresi neredeyse tamamen çift sayısıyla orantılı (aday başına yaklaşık 25 ile 30 ms); arama aşamaları ise 20 ms'nin altında. Yani yeniden sıralamanın maliyeti aramanın yüzlerce katı. Hibrit seri ve paralel (iki iş parçacığı) denememizde (<code>results/latency.json</code>) paralel çalışmanın kazancı küçük kaldı (ortalama 34,7 ms'ye karşı 27,8 ms). Tablo 10'daki 15,4 ms ile bu 34,7 ms, aynı işin (ilk 100 sorgu, seri hibrit, her sorguda sorgu önbelleği temizlenerek) iki ayrı koşusudur (<code>experiments_fatih.py</code> ve <code>measure_latency.py</code>). Aynı iki koşuda BM25 ve dense de aynı yönde ayrıştı (4,0 ve 9,5 ms'ye karşı 23,6 ve 20,4 ms); bu yüzden farkın koddan değil, koşular arasındaki makine yükünden geldiğini düşünüyoruz, ancak yükü ölçmedik. 27,8 ms'lik paralel değer yalnızca ikinci koşuda var; seri-paralel kıyası bu koşunun kendi içinde geçerli.</p>
+<figure><img src="../results/figures/fig5_latency.png" style="width:85%" alt="Grafik 5"><figcaption>Grafik 5. Hatlara göre sorgu gecikmesi.</figcaption></figure>
+
+<h3>E6: RAG nitel değerlendirme</h3>
+<p>15 soru hazırladık: 13'ü SciFact konularından (<i>in_corpus</i>), 2'si korpus dışı (<i>out_of_corpus</i>, ör. "Who won the football World Cup in 2018?"). Her cevabı iki alanda 1 ile 3 arasında puanladık: <b>doğruluk</b> (cevap getirilen 5 kaynağa göre doğru ve eksiksiz mi; kaynaklarda yoksa doğru "bilmiyorum" da 3 alır) ve <b>kaynağa dayanma</b> (iddialar gösterilen kaynakta var mı, atıflar yerinde mi). Kaynakta olmayan bilgi ya da çelişki varsa ayrıca not düştük; sayısal iddiaları kaynak metinde aradık.</p>
+<table>
+<tr><th>Puan</th><th class="s">Doğruluk (soru sayısı)</th><th class="s">Kaynağa dayanma (soru sayısı)</th></tr>
+<tr><td>3</td><td class="s">9</td><td class="s">11</td></tr>
+<tr><td>2</td><td class="s">5</td><td class="s">4</td></tr>
+<tr><td>1</td><td class="s">1</td><td class="s">0</td></tr>
+<tr><td>Ortalama</td><td class="s">2,53</td><td class="s">2,73</td></tr>
+</table>
+<p class="cap">Tablo 11. E6 puan dağılımı, 15 soru (<code>e6_scores.csv</code>).</p>
+<p>İki korpus dışı soruda model doğru biçimde "bilmiyorum" dedi (3 ve 3). Doğruluğu 1 olan tek cevap BRCA1 sorusuna geldi: model "BRCA1 mutasyonları meme kanseriyle ilişkili ama yumurtalık kanseriyle değil" dedi, bu yanlış (kaynaklarda ikisi de geçiyor); son cümlesi de kendisiyle çelişiyor. Bir soruda model, kaynaklarda bilgi olmasına rağmen aşırı temkinli davrandı (antibiyotik direnci sorusunda "kapsamlı cevap yok" dedi). Vitamin D ve kardiyovasküler hastalık sorusunda model doğru biçimde "bilmiyorum" dedi ve tam puan aldı; ama soru korpus içi olduğu için bu, aranan bilginin ilk 5 kaynakta çıkmadığını, yani arama tarafının eksik kaldığını gösteriyor. Halüsinasyon (kaynakta olmayan bilgi) çelişkili tek cevapta görüldü; diğerlerinde not düşecek bir şey bulmadık.</p>
+<p>Puanlamayı tek kişi yaptı, ikinci puanlayıcı yok; bu yüzden puanlar öznel ve puanlayıcılar arası uyum ölçülmedi. Soru sayısı 15 olduğu için sonuçlar eğilim gösteriyor, genelleme için yeterli değil.</p>
+
+<h2>13. Tartışma</h2>
+<p><b>Hibrit neden işe yarıyor.</b> BM25 ve dense farklı sorgularda kazanıyor (72'ye 56). Birleştirme iki listenin güçlü yanlarını alıyor: Recall@100 hibritte en yüksek (0,963 ve 0,968), düşük örtüşmeli sorgularda bile 0,88 ve üstü. Yine de kazanç büyük değil. BM25'e karşı fark anlamlı, dense'e karşı değil; SciFact'te bge-small zaten güçlü bir taban.</p>
+<p><b>RRF mi ağırlıklı mı.</b> Ağırlıklı birleştirme hemen her ölçümde RRF'ten biraz iyi çıktı (0,7353'e karşı 0,7224), ama bu kazanç ayar kümesi protokolünde tutarlı çıkmadı: α = 0,8 test kümesinde kötüleşti. RRF ise ayar gerektirmiyor ve skor ölçeğinden bağımsız. İkisi arasında bu veriyle kesin seçim yapamıyoruz.</p>
+<p><b>Cross-Encoder.</b> Elimizdeki ms-marco modeli SciFact'te kazanç getirmedi, üstüne 20 ila 160 kat gecikme ekledi. Bu bizim için beklenmedik bir sonuçtu. Ek deneylerde skor karışımı ve daha büyük model fayda gösterdi, ama bunları test kümesinde seçtiğimiz için kesin sonuç saymıyoruz.</p>
+<p><b>RAG.</b> Küçük bir dil modeli bile kaynak verilince çoğu soruda atıflı ve dayanaklı cevap verdi. En büyük sorun halüsinasyondan çok aşırı temkin ve ilk 5 kaynakta bilginin çıkmamasıydı; yani cevap kalitesi büyük ölçüde arama kalitesine bağlı.</p>
+
+<h2>14. Sınırlılıklar</h2>
+<ul>
+<li>Tek veri seti (SciFact; sağlık/biyotıp alanı) ve yalnızca İngilizce. Sonuçlar yalnızca bu veri seti için ölçüldü, başka alanlara genellemiyoruz.</li>
+<li>E6'da 15 soru ve tek puanlayıcı var; puanlar öznel.</li>
+<li>Ayar kümesi yalnızca 60 sorgu; seçilen parametreler kararsız.</li>
+<li>Eş anlamlı küme küçük (41) ve değişiklikler her sorguda birkaç kelimeyle sınırlı; bu yüzden BM25 düşüşü görülmedi.</li>
+<li>Cross-Encoder için yalnızca bir model ve bir karışım yöntemi denendi; ek denemeler ayar sonrası test kümesinde ölçüldü.</li>
+<li>Gecikme ölçümleri tek makinede (M2, CPU) ve ilk 100 sorguda yapıldı; başka donanımda değişir.</li>
+<li>Yalnızca macOS'ta çalıştırıp doğruladık. Windows ve Linux'ta koşturmadık; R1 çökmesi macOS'a özgü olabilir.</li>
+</ul>
+
+<h2>15. Katkı tablosu</h2>
+<div style="break-inside: avoid">
+<table>
+<tr><th>Alan</th><th>Yağız Işık (2309111025) Modül 1</th><th>Fatih Kuruçay (2309011003) Modül 2</th></tr>
+<tr><td>Veri ve ön işleme</td><td>SciFact yükleme, ön işleme, eş anlamlı sorgu seti</td><td>-</td></tr>
+<tr><td>Arama yöntemleri</td><td>BM25 (kütüphaneli, sıfırdan), dense + FAISS, RRF, ağırlıklı birleştirme</td><td>-</td></tr>
+<tr><td>Yeniden sıralama</td><td>-</td><td>Cross-Encoder, top_n ve karışım denemeleri</td></tr>
+<tr><td>RAG</td><td>-</td><td>Prompt, Ollama istemcisi, kaynaklı cevap hattı</td></tr>
+<tr><td>Servis ve arayüz</td><td>-</td><td>FastAPI, Streamlit</td></tr>
+<tr><td>Metrikler ve testler</td><td>Metrikler, BM25, dense, birleştirme testleri</td><td>Rerank, RAG, API testleri</td></tr>
+<tr><td>Deneyler</td><td>E1, E2, E3, E7</td><td>E4, E5, E6</td></tr>
+<tr><td>Rapor bölümleri</td><td>1, 3, 4, 5, 6, 11</td><td>7, 8, 9, 12</td></tr>
+</table>
+<p class="cap">Tablo 12. Modül sorumluları ve katkılar. Ortak bölümler (2, 10, 13, 14, 16) birlikte yazıldı.</p>
+</div>
+
+<h2>16. Kaynakça</h2>
+<ol class="kaynak">
+<li>Robertson, S. ve Zaragoza, H. (2009). The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval, 3(4), 333-389.</li>
+<li>Cormack, G. V., Clarke, C. L. A. ve Büttcher, S. (2009). Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods. SIGIR 2009.</li>
+<li>Wadden, D. ve diğerleri (2020). Fact or Fiction: Verifying Scientific Claims. EMNLP 2020 (SciFact).</li>
+<li>Thakur, N. ve diğerleri (2021). BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval Models. NeurIPS Datasets and Benchmarks.</li>
+<li>Xiao, S. ve diğerleri (2023). C-Pack: Packaged Resources To Advance General Chinese Embedding (BGE modelleri). arXiv:2309.07597.</li>
+<li>Johnson, J., Douze, M. ve Jégou, H. (2019). Billion-scale similarity search with GPUs (FAISS). IEEE Transactions on Big Data.</li>
+<li>Reimers, N. ve Gurevych, I. (2019). Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. EMNLP 2019.</li>
+<li>Nogueira, R. ve Cho, K. (2019). Passage Re-ranking with BERT. arXiv:1901.04085.</li>
+<li>Lewis, P. ve diğerleri (2020). Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. NeurIPS 2020.</li>
+<li>Bassani, E. (2022). ranx: A Blazing-Fast Python Library for Ranking Evaluation and Comparison. ECIR 2022.</li>
+<li>Qwen Team (2024). Qwen2.5 Technical Report. arXiv:2412.15115.</li>
+</ol>
+
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+ "bm25": {
+  "mean_ms": 23.58,
+  "median_ms": 6.65
+ },
+ "dense": {
+  "mean_ms": 20.41,
+  "median_ms": 17.25
+ },
+ "hybrid_serial": {
+  "mean_ms": 34.67,
+  "median_ms": 34.17
+ },
+ "hybrid_parallel": {
+  "mean_ms": 27.84,
+  "median_ms": 26.28
+ }
+}

@@ -1,0 +1,5 @@
+method,ayar,dev_ndcg,test_ndcg
+hybrid_rrf,k=60 (varsayılan),0.7048,0.7268
+hybrid_rrf,k=10 (dev'de seçildi),0.7094,0.7368
+hybrid_weighted,alpha=0.5 (varsayılan),0.6982,0.7446
+hybrid_weighted,alpha=0.8 (dev'de seçildi),0.7226,0.723

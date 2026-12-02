@@ -1,0 +1,8 @@
+{
+ "low_threshold_q25": 0.4,
+ "high_threshold_q75": 0.8,
+ "n_low": 86,
+ "n_high": 76,
+ "n_synonym": 41,
+ "tanim": "overlap = |Q ∩ D| / |Q|, stem'li ve stop-word'süz terim kümeleri; alakalı dokümanların ortalaması"
+}

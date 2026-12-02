@@ -1,0 +1,11 @@
+# veri seti ve indeksler repoya girmez (ilk çalıştırmada indirilir/üretilir)
+data/processed/
+indexes/
+.venv/
+__pycache__/
+*.faiss
+*.npy
+.env
+.pytest_cache/
+.DS_Store
+results/cache_*.json

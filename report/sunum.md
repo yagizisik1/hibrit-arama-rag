@@ -1,10 +1,10 @@
 # Sunum taslağı: Hibrit Arama Mimarisi (Sparse BM25 + Dense Embeddings) ve RAG Entegrasyonu (11 slayt, ~12 dk)
 
-Kategori: Anlamsal Arama ve Bağlantı Analizi. Yağız Işık (Modül 1) ve Fatih Kuruçay (Modül 2). Tüm sayılar `results/` dosyalarından.
+Kategori: Anlamsal Arama ve Bağlantı Analizi. Fatih Kuruçay (Modül 2) ve Yağız Işık (Modül 1). Tüm sayılar `results/` dosyalarından.
 
 ## 1. Başlık
 - Hibrit Arama Mimarisi (Sparse BM25 + Dense Embeddings) ve RAG Entegrasyonu, kategori: Anlamsal Arama ve Bağlantı Analizi
-- Yağız Işık (2309111025, ekip lideri), Fatih Kuruçay (2309011003)
+- Fatih Kuruçay (2309011003), Yağız Işık (2309111025)
 - Not: kimin hangi modülü yaptığını baştan söyle.
 
 ## 2. Problem

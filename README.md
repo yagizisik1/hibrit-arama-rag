@@ -8,22 +8,77 @@ BM25, yoğun (dense) vektör araması ve RRF ile birleştirme; üstüne Cross-En
 
 | Modül | Sorumlu | Kapsam |
 |---|---|---|
-| Modül 1 | Yağız Işık (2309111025, ekip lideri) | veri, ön işleme, BM25, dense + FAISS, RRF/ağırlıklı birleştirme, metrikler, E1, E2, E3, E7 |
 | Modül 2 | Fatih Kuruçay (2309011003) | Cross-Encoder, RAG, FastAPI, Streamlit arayüzü, E4, E5, E6 |
+| Modül 1 | Yağız Işık (2309111025) | veri, ön işleme, BM25, dense + FAISS, RRF/ağırlıklı birleştirme, metrikler, E1, E2, E3, E7 |
 
-## Kurulum (macOS arm64, CPU)
+## Gereksinimler
+
+- **Python 3.11 veya üstü** (3.11 ve 3.12'de testler geçti; 3.13+ denenmedi). 3.9 ve 3.10 ile kurulum olmaz (macOS'un `/usr/bin/python3` sürümü eskidir).
+- **İşletim sistemi:** macOS 15 veya üstü (Apple Silicon); `faiss-cpu` paketi daha eski macOS'ta kurulmaz. Linux ve Windows için bağımlılıklar çözümleniyor ama proje bu sistemlerde **denenmedi**.
+- **Ollama** (yalnız RAG için; arama ve karşılaştırma onsuz çalışır).
+- İlk kurulum için internet ve yaklaşık 4 GB boş disk alanı.
+
+## Kurulum
 
 ```bash
-pip install uv                      # ya da: brew install uv
-uv python install 3.11
-uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python -r requirements.txt
-.venv/bin/python scripts/check_env.py
+python3.11 -m venv .venv            # ya da 3.11'den yeni bir python
+source .venv/bin/activate           # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 ```
+
+`uv` kullanmak istersen: `uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt`.
+
+## Çalıştırma
+
+```bash
+python main.py
+```
+
+API (http://127.0.0.1:8000/docs) ve arayüz (http://localhost:8501) birlikte açılır, tarayıcı kendiliğinden gelir; **Ctrl+C** ikisini de kapatır. Temiz kurulumda ilk açılış veri ve modelleri indirip indeksi kurduğu için birkaç dakika sürer. Seçenekler: `--mock` (model indirmeden küçük örnek veri), `--no-browser`, `--api-port`, `--ui-port`.
+
+RAG sekmesi için Ollama'yı kur ve ayrı bir terminalde aç (macOS: `brew install ollama`; diğer sistemler: https://ollama.com/download):
+
+```bash
+ollama serve
+ollama pull qwen2.5:3b
+```
+
+### İndirme boyutları (yaklaşık, macOS'ta ölçüldü)
+
+| Ne | Boyut |
+|---|---|
+| Python paketleri, torch dahil (diskte) | 1,5 GB |
+| `qwen2.5:3b` (Ollama) | 1,9 GB |
+| bge-small ve ms-marco Cross-Encoder (Hugging Face) | 230 MB |
+| NLTK verisi | 70 MB |
+| SciFact (`ir_datasets`) | 10 MB |
+
+`--extra` deneyinin indirdiği `bge-reranker-base` bu tabloda yok.
+
+### Ortam değişkenleri
+
+Hepsi isteğe bağlı; örnek dosya `.env.example` (kendiliğinden okunmaz, kullanımı dosyanın başında).
+
+| Değişken | Varsayılan | Ne yapar |
+|---|---|---|
+| `HRAG_BACKEND` | `main.py`: `real`; elle `uvicorn`: `mock` | `real` = SciFact ve modeller, `mock` = küçük örnek veri |
+| `HRAG_API` | `http://127.0.0.1:8000` | arayüzün bağlandığı API (`main.py` kendi açtığı API'yi verir) |
+| `HRAG_TIMEOUT` | `150` | arayüzün API'yi bekleme süresi (sn) |
+| `HRAG_OLLAMA_TIMEOUT` | `120` | API'nin Ollama'yı bekleme süresi (sn) |
+
+### Ortam kontrolü
+
+```bash
+python scripts/check_env.py
+```
+
+Python sürümünü, paketleri, veri setini ve Ollama'yı dener. Ollama kurulu ve açık değilse `[FAIL] Ollama ...` satırı ile `SONUÇ: HATA VAR` yazar; RAG kullanmayacaksan bu tek hata sorun değildir.
 
 İlk çalıştırmada SciFact `ir_datasets` ile indirilir (internet gerekir) ve `data/processed/` altına yazılır. Veri ve indeksler repoda yok; `.gitignore` bunları dışarıda tutar.
 
 ## İndeks kurma
+
+Demo için gerekmez (`python main.py` eksik indeksi kendisi kurar); deneyleri koşmadan önce gerekir. Aşağıdaki komutlar `.venv` klasörünü kullanır (macOS / Linux).
 
 ```bash
 .venv/bin/python scripts/build_index.py                      # dense (bge-small) indeksi
@@ -38,7 +93,7 @@ Dense için bge-small ile 5183 dokümanın kodlanması yaklaşık 4 dk (makine b
 .venv/bin/python -m pytest -q
 ```
 
-## Demo: API ve arayüz
+## API ve arayüzü ayrı ayrı açmak
 
 API iki modda açılır: `HRAG_BACKEND=real` gerçek BM25, dense (FAISS), hibrit, Cross-Encoder ve RAG ile (SciFact, 5183 doküman); `mock` (varsayılan, testler için) küçük örnek veriyle. İlk dense/rerank isteği modeli yüklediği için birkaç saniye sürer.
 
@@ -52,7 +107,7 @@ HRAG_BACKEND=real OMP_NUM_THREADS=1 PYTHONPATH=. .venv/bin/uvicorn api.main:app 
 
 Uç noktalar: `GET /health`, `POST /search`, `POST /compare`, `POST /ask`. Arayüzde üç sekme var: Arama, Karşılaştırma, RAG.
 
-RAG için Ollama gerekir: `brew install ollama && ollama serve` ve `ollama pull qwen2.5:3b`. Prompt ve cevap İngilizce. Komut satırından: `PYTHONPATH=src .venv/bin/python -m hybridrag.rag "soru"`.
+RAG için Ollama açık olmalı (yukarıda). Prompt ve cevap İngilizce. Komut satırından: `PYTHONPATH=src .venv/bin/python -m hybridrag.rag "soru"`.
 
 ## Deneyler
 
@@ -63,9 +118,9 @@ RAG için Ollama gerekir: `brew install ollama && ollama serve` ve `ollama pull 
 .venv/bin/python scripts/experiments_fatih.py --extra      # ek: bge-reranker-base
 ```
 
-`--all` seed'lidir (SEED=42) ve sıfırdan çalışır; E4-E6 için `scripts/experiments_fatih.py`'yi de çağırır. Deney ve Ollama aynı anda çalışmaz (bellek): betik önce arama ve Cross-Encoder süreçlerini bitirir, Ollama'yı en sonda çağırır, bu yüzden E6 için Ollama'nın açık olması gerekir. Cross-Encoder skorları `results/cache_ce_pairs*.json` içinde saklanır (sorgu-doküman çifti başına); sıfırdan koşmak için bu dosyayı sil. E4'te 300 sorgu × 3 yöntem için yaklaşık 51 bin çift puanlanır, CPU'da ~20 dk sürer.
+`--all` seed'lidir (SEED=42) ve sıfırdan çalışır; E4-E6 için `scripts/experiments_fatih.py`'yi de çağırır. Deney ve Ollama aynı anda çalışmaz (bellek): betik önce arama ve Cross-Encoder süreçlerini bitirir, Ollama'yı en sonda çağırır, bu yüzden E6 için Ollama'nın açık olması gerekir. Cross-Encoder skorları `results/cache_ce_pairs*.json` içinde saklanır (sorgu-doküman çifti başına); sıfırdan koşmak için bu dosyayı sil. E4'te 300 sorgu × 3 yöntem için yaklaşık 51 bin çift puanlanır, CPU'da yaklaşık 40-50 dk sürer (Apple M2); `--all` toplamda 1 saat 20 dk civarında.
 
-E6 puanları elle verildiği için `results/e6_scores.csv` dosyası temiz klona kopyalanmalıdır; cevap değişirse (`cevap_sha` tutmazsa) `e6_rag.csv` o satırın puanını boş bırakır ve yeniden puanlanması gerekir.
+E6 puanları elle verilmiştir ve depodaki `results/e6_scores.csv` dosyasından okunur; cevap değişirse (`cevap_sha` tutmazsa) `e6_rag.csv` o satırın puanını boş bırakır ve yeniden puanlanması gerekir.
 
 ## Çıktılar (`results/`)
 
@@ -148,6 +203,7 @@ src/hybridrag/retrieval/   BM25 (kütüphane + sıfırdan), dense, RRF/ağırlı
 src/hybridrag/evaluation/  sıfırdan yazılmış metrikler (ranx ile testte doğrulanır)
 src/hybridrag/rerank/      Cross-Encoder
 src/hybridrag/rag/         prompt, Ollama istemcisi, RAG hattı
+main.py                    API ve arayüzü birlikte açar
 api/  ui/                  FastAPI servisi, Streamlit arayüzü
 scripts/  tests/  results/  report/  data/{synonym_queries,rag_questions}.jsonl
 ```

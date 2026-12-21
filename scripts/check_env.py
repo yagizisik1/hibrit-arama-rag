@@ -17,7 +17,7 @@ def step(name, fn):
 
 
 def py():
-    assert sys.version_info[:2] == (3, 11), sys.version
+    assert sys.version_info >= (3, 11), sys.version
     return sys.version.split()[0]
 
 

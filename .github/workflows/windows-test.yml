@@ -1,0 +1,104 @@
+name: windows-test
+
+# Yalnız windows-test dalına push'ta ve elle (Actions > windows-test > Run workflow) çalışır.
+on:
+  push:
+    branches: [windows-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows, Python 3.11, ${{ matrix.ad }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ad: "PYTHONUTF8 ayarsiz"
+            utf8: "0"
+          - ad: "PYTHONUTF8=1"
+            utf8: "1"
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: UTF-8 kipi (yalnız PYTHONUTF8=1 koşusunda aç)
+        if: matrix.utf8 == '1'
+        run: Add-Content -Path $env:GITHUB_ENV -Value "PYTHONUTF8=1"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Ortam bilgisi (kodlama)
+        run: |
+          python --version
+          python -c "import sys,locale,os; print('PYTHONUTF8 =', os.environ.get('PYTHONUTF8')); print('utf8_mode =', sys.flags.utf8_mode); print('tercih edilen kodlama =', locale.getpreferredencoding(False)); print('stdout =', sys.stdout.encoding)"
+
+      - name: venv ve bağımlılıklar
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\Activate.ps1
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: main.py --mock (API /health ve arayüz /_stcore/health)
+        shell: python {0}
+        run: |
+          import os, subprocess, sys, time, urllib.request
+
+          py = os.path.join(os.getcwd(), ".venv", "Scripts", "python.exe")
+          p = subprocess.Popen([py, "main.py", "--mock", "--no-browser",
+                                "--api-port", "8032", "--ui-port", "8522"],
+                               creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+
+          def get(url):
+              try:
+                  op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                  with op.open(url, timeout=3) as r:
+                      return r.status, r.read().decode("utf-8", "replace")
+              except OSError:
+                  return None, ""
+
+          ok = False
+          for i in range(120):  # en çok 4 dk
+              if p.poll() is not None:
+                  print("main.py kapandı, kod", p.returncode)
+                  break
+              a, ab = get("http://127.0.0.1:8032/health")
+              u, ub = get("http://localhost:8522/_stcore/health")
+              if a == 200 and u == 200:
+                  print(f"[OK] /health -> {a} {ab}")
+                  print(f"[OK] /_stcore/health -> {u} {ub}")
+                  ok = True
+                  break
+              time.sleep(2)
+
+          # kapatma: yalnız p.terminate() Windows'ta alt süreçleri (uvicorn, streamlit) bırakabilir
+          p.terminate()
+          try:
+              p.wait(timeout=15)
+          except subprocess.TimeoutExpired:
+              pass
+          time.sleep(2)
+          a, _ = get("http://127.0.0.1:8032/health")
+          u, _ = get("http://localhost:8522/_stcore/health")
+          if a or u:
+              print(f"::warning::main.py terminate() sonrası alt süreçler hâlâ cevap veriyor (api={a}, ui={u}); "
+                    "Ctrl+C ile kapatma bu durumu ayrıca denenmedi")
+          subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+          sys.exit(0 if ok else 1)
+
+      - name: pytest
+        run: |
+          .\.venv\Scripts\Activate.ps1
+          python -m pytest -q -rs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

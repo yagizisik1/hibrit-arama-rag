@@ -91,7 +91,7 @@ class DenseRetriever(BaseRetriever):
 
         ids_path = Path(str(self.emb_path) + ".ids.json")
         ids = list(corpus)
-        fresh = self.emb_path.exists() and ids_path.exists() and json.loads(ids_path.read_text()) == ids
+        fresh = self.emb_path.exists() and ids_path.exists() and json.loads(ids_path.read_text(encoding="utf-8")) == ids
         if not fresh:  # model/korpus değişmedikçe yeniden üretme
             encode_docs_subprocess(self.model, self.emb_path)
         emb = np.load(self.emb_path)

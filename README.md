@@ -11,20 +11,36 @@ BM25, yoğun (dense) vektör araması ve RRF ile birleştirme; üstüne Cross-En
 | Modül 2 | Fatih Kuruçay (2309011003) | Cross-Encoder, RAG, FastAPI, Streamlit arayüzü, E4, E5, E6 |
 | Modül 1 | Yağız Işık (2309111025) | veri, ön işleme, BM25, dense + FAISS, RRF/ağırlıklı birleştirme, metrikler, E1, E2, E3, E7 |
 
-## Gereksinimler
+## Ön Koşullar
 
+- **Git:** Depoyu klonlamak için kurulu olmalıdır.
 - **Python 3.11 veya üstü** (3.11 ve 3.12'de testler geçti; 3.13+ denenmedi). 3.9 ve 3.10 ile kurulum olmaz (macOS'un `/usr/bin/python3` sürümü eskidir).
 - **İşletim sistemi:** macOS 15 veya üstü (Apple Silicon); `faiss-cpu` paketi daha eski macOS'ta kurulmaz. Linux ve Windows için bağımlılıklar çözümleniyor ama proje bu sistemlerde **denenmedi**.
-- **Ollama** (yalnız RAG için; arama ve karşılaştırma onsuz çalışır).
+- **Ek sistem bağımlılığı:** Ollama (yalnız RAG için; arama ve karşılaştırma onsuz çalışır). Başka sistem paketi gerekmez.
 - İlk kurulum için internet ve yaklaşık 4 GB boş disk alanı.
 
 ## Kurulum
 
-```bash
-python3.11 -m venv .venv            # ya da 3.11'den yeni bir python
-source .venv/bin/activate           # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
+1. Depoyu klonlayın ve proje dizinine girin:
+   ```bash
+   git clone https://github.com/yagizisik1/hibrit-arama-rag.git
+   cd hibrit-arama-rag
+   ```
+
+2. Sanal ortam oluşturun ve etkinleştirin:
+   ```bash
+   python3.11 -m venv .venv            # ya da 3.11'den yeni bir python
+   ```
+   - **Linux / macOS:** `source .venv/bin/activate`
+   - **Windows (PowerShell):** `.venv\Scripts\Activate.ps1`
+
+3. Python paketlerini yükleyin:
+   ```bash
+   pip install --upgrade pip
+   pip install -r requirements.txt
+   ```
+
+4. Ortam değişkenleri (isteğe bağlı): proje bunlar olmadan çalışır. Değiştirmek isterseniz `cp .env.example .env` ile örnek dosyayı kopyalayın; dosya kendiliğinden okunmaz, kullanımı dosyanın başında yazıyor. API anahtarı gerekmez.
 
 `uv` kullanmak istersen: `uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt`.
 
@@ -35,6 +51,8 @@ python main.py
 ```
 
 API (http://127.0.0.1:8000/docs) ve arayüz (http://localhost:8501) birlikte açılır, tarayıcı kendiliğinden gelir; **Ctrl+C** ikisini de kapatır. Temiz kurulumda ilk açılış veri ve modelleri indirip indeksi kurduğu için birkaç dakika sürer. Seçenekler: `--mock` (model indirmeden küçük örnek veri), `--no-browser`, `--api-port`, `--ui-port`.
+
+**Beklenen çıktı:** terminalde API ve arayüz adresleri yazılır, tarayıcıda Arama / Karşılaştırma / RAG sekmeli arayüz (http://localhost:8501) açılır. Doğrulama: `http://127.0.0.1:8000/health` yanıtı `{"status":"ok","backend":"real","docs":5183}` olur.
 
 RAG sekmesi için Ollama'yı kur ve ayrı bir terminalde aç (macOS: `brew install ollama`; diğer sistemler: https://ollama.com/download):
 
@@ -75,6 +93,10 @@ python scripts/check_env.py
 Python sürümünü, paketleri, veri setini ve Ollama'yı dener. Ollama kurulu ve açık değilse `[FAIL] Ollama ...` satırı ile `SONUÇ: HATA VAR` yazar; RAG kullanmayacaksan bu tek hata sorun değildir.
 
 İlk çalıştırmada SciFact `ir_datasets` ile indirilir (internet gerekir) ve `data/processed/` altına yazılır. Veri ve indeksler repoda yok; `.gitignore` bunları dışarıda tutar.
+
+## Veri ve Model Hazırlığı
+
+Veri ve modeller repoda yok. İlk çalıştırmada SciFact `ir_datasets` ile (internet gerekir) `data/processed/` altına, modeller Hugging Face'ten indirilir; ayrıca ayrı bir hazırlık betiği çalıştırmak gerekmez. Boyutlar yukarıdaki tabloda. Deney öncesi indeksleri elle kurmak için aşağıdaki bölüme bakın.
 
 ## İndeks kurma
 
@@ -194,9 +216,10 @@ Puanlamayı tek kişi yaptı; ikinci puanlayıcı yok, puanlar öznel ve puanlay
 - `KMP_DUPLICATE_LIB_OK=TRUE` KULLANMA: sessizce yanlış sonuç verebilir.
 - `tests/test_dense_faiss_torch_coexist.py` bu durumu regresyon testi olarak denetler.
 
-## Klasör yapısı
+## Proje Yapısı
 
-```
+```text
+README.md  requirements.txt  .gitignore  .env.example   kök dosyalar
 src/hybridrag/{config,base,types}.py   ortak ayarlar ve arayüzler (base.py imzaları değişmez)
 src/hybridrag/data/        yükleyici, ön işleme
 src/hybridrag/retrieval/   BM25 (kütüphane + sıfırdan), dense, RRF/ağırlıklı birleştirme, hibrit

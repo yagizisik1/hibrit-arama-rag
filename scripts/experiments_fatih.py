@@ -56,7 +56,7 @@ def write_csv(path, rows):
 
 def update_summary(prefixes, rows):
     p = RES / "summary.csv"
-    old = list(csv.DictReader(open(p))) if p.exists() else []
+    old = list(csv.DictReader(open(p, encoding="utf-8"))) if p.exists() else []
     keep = [r for r in old if not r["experiment"].startswith(prefixes)]
     with open(p, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=SUMMARY_KEYS, lineterminator="\n")
@@ -91,7 +91,7 @@ class PairScores:
     def __init__(self, model, corpus, qs, ce):
         slug = "" if model == CROSS_ENCODER_MODEL else "_" + model.replace("/", "_")
         self.path = RES / f"cache_ce_pairs{slug}.json"
-        self.data = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
         self.corpus, self.qs, self.ce = corpus, qs, ce
 
     def fill(self, wanted):
@@ -257,7 +257,7 @@ def e6(ds, qs_all, bm, de, hy, ce):
     from hybridrag.rag.prompt import build_prompt, build_sources
 
     qfile = ROOT / "data" / "rag_questions.jsonl"
-    items = [json.loads(l) for l in qfile.read_text().splitlines() if l.strip()]
+    items = [json.loads(l) for l in qfile.read_text(encoding="utf-8").splitlines() if l.strip()]
     pre = []
     for it in items:  # önce arama + CE (torch süreci), sonra kapat, sonra Ollama
         cands = hy.search(it["question"], E6_TOPN)
@@ -279,7 +279,7 @@ def e6(ds, qs_all, bm, de, hy, ce):
         print(f"  E6 {it['id']} {out[-1]['sec']}s", flush=True)
     (RES / "e6_rag.jsonl").write_text("\n".join(json.dumps(o, ensure_ascii=False) for o in out) + "\n")
     sc_path = RES / "e6_scores.csv"  # elle puanlanır; id, dogruluk, dayanma, halusinasyon_notu, cevap_sha
-    sc = {r["id"]: r for r in csv.DictReader(open(sc_path))} if sc_path.exists() else {}
+    sc = {r["id"]: r for r in csv.DictReader(open(sc_path, encoding="utf-8"))} if sc_path.exists() else {}
     rows = []
     for o in out:
         sha = hashlib.sha1(o["answer"].encode()).hexdigest()[:8]
@@ -331,8 +331,8 @@ def main():
         print("E4 tablo:", *table, sep="\n  ")
         print(f"E4 süre {time.time()-t0:.0f}s")
     else:
-        table = list(csv.DictReader(open(RES / "e4_table.csv")))
-        sweep = list(csv.DictReader(open(RES / "e4_topn.csv")))
+        table = list(csv.DictReader(open(RES / "e4_table.csv", encoding="utf-8")))
+        sweep = list(csv.DictReader(open(RES / "e4_topn.csv", encoding="utf-8")))
         for r in table + sweep:
             r["ndcg_at_10"] = float(r["ndcg_at_10"]); r["top_n"] = int(r["top_n"])
     if st in ("e5", "all"):
@@ -342,7 +342,7 @@ def main():
                                       n_queries=r["n_sorgu"], ndcg_at_10="", recall_at_100="", mrr_at_10="") for r in lat])
     else:
         lat = [dict(r, top_n=int(r["top_n"]), ort_ms=float(r["ort_ms"]), p95_ms=float(r["p95_ms"]))
-               for r in csv.DictReader(open(RES / "e5_latency.csv"))] if (RES / "e5_latency.csv").exists() else []
+               for r in csv.DictReader(open(RES / "e5_latency.csv", encoding="utf-8"))] if (RES / "e5_latency.csv").exists() else []
     figures(table, sweep, lat)
     if a.extra:
         ce.close()

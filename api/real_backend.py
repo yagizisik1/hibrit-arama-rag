@@ -37,7 +37,7 @@ class SubprocessCrossEncoder(Reranker):
         self.proc, self.lock = None, threading.Lock()
 
     def _start(self):
-        env = dict(os.environ, PYTHONPATH=f"{ROOT}:{ROOT / 'src'}", TOKENIZERS_PARALLELISM="false")
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT), str(ROOT / "src")]), TOKENIZERS_PARALLELISM="false")
         env.pop("KMP_DUPLICATE_LIB_OK", None)
         env.pop("OMP_NUM_THREADS", None)
         self.proc = subprocess.Popen([sys.executable, "-m", "api.ce_worker"], stdin=subprocess.PIPE,

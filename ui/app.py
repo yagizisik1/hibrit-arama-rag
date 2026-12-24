@@ -166,7 +166,7 @@ with tab2:
     rows, gorulen = [], set()
     for f in sorted(RESULTS.glob("*.json")):
         try:
-            v = json.loads(f.read_text())
+            v = json.loads(f.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             continue
         if isinstance(v, dict) and "ndcg_at_10" in v:

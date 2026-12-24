@@ -106,7 +106,7 @@ def main():
             w.writerow(["method", "ndcg_at_10", "recall_at_100", "mrr_at_10", "precision_at_5", "search_ms_per_query"])
             for r in rows:
                 w.writerow([r["method"], r["ndcg_at_10"], r["recall_at_100"], r["mrr_at_10"], r["precision_at_5"], r["search_ms_per_query"]])
-        print((RESULTS_DIR / "main_table.csv").read_text())
+        print((RESULTS_DIR / "main_table.csv").read_text(encoding="utf-8"))
     else:
         print(json.dumps(run_method(a.method, ds), indent=1))
 

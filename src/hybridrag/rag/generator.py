@@ -62,7 +62,8 @@ class OllamaClient:
             log.warning("Ollama isteği başarısız: %r", e)
             if isinstance(e, (socket.timeout, TimeoutError)) or isinstance(reason, (socket.timeout, TimeoutError)):
                 raise OllamaError(f"Ollama zamanında cevap vermedi ({self.timeout:g} sn). "
-                                  "Model yavaş olabilir, tekrar dene.", "timeout") from e
+                                  "Model yavaş olabilir, tekrar dene. "
+                                  "Ollama açık mı? `ollama serve` ile başlat.", "timeout") from e
             raise OllamaError("Ollama'ya ulaşılamıyor, `ollama serve` çalışıyor mu?",
                               "unreachable") from e
 

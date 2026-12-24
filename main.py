@@ -18,6 +18,11 @@ import webbrowser
 from importlib.util import find_spec
 from pathlib import Path
 
+# Windows'ta borulu/yönlendirilmiş çıktı cp1252 olabilir; Türkçe karakterler çökertmesin
+for _akim in (sys.stdout, sys.stderr):
+    if hasattr(_akim, "reconfigure"):
+        _akim.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 
@@ -101,6 +106,8 @@ def main() -> None:
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT), str(ROOT / "src")]))
     env["HRAG_BACKEND"] = "mock" if a.mock else os.environ.get("HRAG_BACKEND") or "real"
     env["HRAG_API"] = api_url  # arayüz bu betiğin açtığı API'ye bağlanır
+    env["PYTHONUTF8"] = "1"  # alt süreçler (uvicorn, streamlit) de UTF-8 yazsın
+    env["PYTHONIOENCODING"] = "utf-8"
     env["OMP_NUM_THREADS"] = "1"  # faiss + torch çökmesine karşı (README)
 
     for ad in ("SIGTERM", "SIGHUP"):

@@ -71,7 +71,7 @@ jobs:
           ok = False
           for i in range(120):  # en çok 4 dk
               if p.poll() is not None:
-                  print("main.py kapandı, kod", p.returncode)
+                  print("main.py kapandi, kod", p.returncode)
                   break
               a, ab = get("http://127.0.0.1:8032/health")
               u, ub = get("http://localhost:8522/_stcore/health")
@@ -92,8 +92,8 @@ jobs:
           a, _ = get("http://127.0.0.1:8032/health")
           u, _ = get("http://localhost:8522/_stcore/health")
           if a or u:
-              print(f"::warning::main.py terminate() sonrası alt süreçler hâlâ cevap veriyor (api={a}, ui={u}); "
-                    "Ctrl+C ile kapatma bu durumu ayrıca denenmedi")
+              print(f"::warning::main.py terminate() sonrasi alt surecler hala cevap veriyor (api={a}, ui={u}); "
+                    "Ctrl+C ile kapatma bu durumu ayrica denenmedi")
           subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
           sys.exit(0 if ok else 1)
 

@@ -92,19 +92,17 @@ python scripts/check_env.py
 
 Python sürümünü, paketleri, veri setini ve Ollama'yı dener. Ollama kurulu ve açık değilse `[FAIL] Ollama ...` satırı ile `SONUÇ: HATA VAR` yazar; RAG kullanmayacaksan bu tek hata sorun değildir.
 
-İlk çalıştırmada SciFact `ir_datasets` ile indirilir (internet gerekir) ve `data/processed/` altına yazılır. Veri ve indeksler repoda yok; `.gitignore` bunları dışarıda tutar.
-
 ## Veri ve Model Hazırlığı
 
-Veri ve modeller repoda yok. İlk çalıştırmada SciFact `ir_datasets` ile (internet gerekir) `data/processed/` altına, modeller Hugging Face'ten indirilir; ayrıca ayrı bir hazırlık betiği çalıştırmak gerekmez. Boyutlar yukarıdaki tabloda. Deney öncesi indeksleri elle kurmak için aşağıdaki bölüme bakın.
+Veri ve modeller repoda yok; `.gitignore` bunları dışarıda tutar. İlk çalıştırmada SciFact `ir_datasets` ile (internet gerekir) `data/processed/` altına, modeller Hugging Face'ten indirilir; ayrıca ayrı bir hazırlık betiği çalıştırmak gerekmez. Boyutlar yukarıdaki tabloda. Deney öncesi indeksleri elle kurmak için aşağıdaki bölüme bakın.
 
 ## İndeks kurma
 
-Demo için gerekmez (`python main.py` eksik indeksi kendisi kurar); deneyleri koşmadan önce gerekir. Aşağıdaki komutlar `.venv` klasörünü kullanır (macOS / Linux).
+Demo için gerekmez (`python main.py` eksik indeksi kendisi kurar); deneyleri koşmadan önce gerekir. Bu bölümdeki ve sonraki komutlar, sanal ortam etkinken proje kök dizininde çalıştırılır (macOS, Linux ve Windows'ta aynı).
 
 ```bash
-.venv/bin/python scripts/build_index.py                      # dense (bge-small) indeksi
-.venv/bin/python scripts/run_experiments.py --method bm25    # BM25 indeksini kurar ve indexes/bm25.pkl olarak kaydeder
+python scripts/build_index.py                      # dense (bge-small) indeksi
+python scripts/run_experiments.py --method bm25    # BM25 indeksini kurar ve indexes/bm25.pkl olarak kaydeder
 ```
 
 Dense için bge-small ile 5183 dokümanın kodlanması yaklaşık 4 dk (makine boşsa), yoğunsa 15 dk'yı bulabilir. Vektörler `indexes/embeddings/` altında önbelleğe alınır, ikinci çalıştırmada tekrar üretilmez. BM25 indeksi birkaç saniye sürer. API ve E4-E6 deneyleri `indexes/bm25.pkl` dosyasını okur; bu yüzden ikinci komut `build_index.py`'den sonra mutlaka çalıştırılmalı (temiz klonda bunu atlayınca `experiments_fatih.py` dosya bulunamadı hatası verdi).
@@ -112,32 +110,42 @@ Dense için bge-small ile 5183 dokümanın kodlanması yaklaşık 4 dk (makine b
 ## Testler
 
 ```bash
-.venv/bin/python -m pytest -q
+python -m pytest -q
 ```
 
 ## API ve arayüzü ayrı ayrı açmak
 
 API iki modda açılır: `HRAG_BACKEND=real` gerçek BM25, dense (FAISS), hibrit, Cross-Encoder ve RAG ile (SciFact, 5183 doküman); `mock` (varsayılan, testler için) küçük örnek veriyle. İlk dense/rerank isteği modeli yüklediği için birkaç saniye sürer.
 
-```bash
-# Terminal 1: API (http://127.0.0.1:8000, /docs ile şema)
-HRAG_BACKEND=real OMP_NUM_THREADS=1 PYTHONPATH=. .venv/bin/uvicorn api.main:app --port 8000
+Terminal 1, API (http://127.0.0.1:8000, /docs ile şema):
 
-# Terminal 2: arayüz (http://localhost:8501)
-.venv/bin/streamlit run ui/app.py
+```bash
+# macOS / Linux
+HRAG_BACKEND=real OMP_NUM_THREADS=1 python -m uvicorn api.main:app --port 8000
+```
+
+```powershell
+# Windows (PowerShell)
+$env:HRAG_BACKEND="real"; $env:OMP_NUM_THREADS="1"; python -m uvicorn api.main:app --port 8000
+```
+
+Terminal 2, arayüz (http://localhost:8501):
+
+```bash
+python -m streamlit run ui/app.py
 ```
 
 Uç noktalar: `GET /health`, `POST /search`, `POST /compare`, `POST /ask`. Arayüzde üç sekme var: Arama, Karşılaştırma, RAG.
 
-RAG için Ollama açık olmalı (yukarıda). Prompt ve cevap İngilizce. Komut satırından: `PYTHONPATH=src .venv/bin/python -m hybridrag.rag "soru"`.
+RAG için Ollama açık olmalı (yukarıda). Prompt ve cevap İngilizce. Komut satırından: `PYTHONPATH=src python -m hybridrag.rag "soru"` (Windows PowerShell: `$env:PYTHONPATH="src"; python -m hybridrag.rag "soru"`).
 
 ## Deneyler
 
 ```bash
-.venv/bin/python scripts/run_experiments.py --all          # E1-E7, tüm tablolar ve grafikler
-.venv/bin/python scripts/run_experiments.py --method bm25  # tek yöntem
-.venv/bin/python scripts/experiments_fatih.py --stage e4   # yalnız E4 (E5, E6 için de aynı)
-.venv/bin/python scripts/experiments_fatih.py --extra      # ek: bge-reranker-base
+python scripts/run_experiments.py --all          # E1-E7, tüm tablolar ve grafikler
+python scripts/run_experiments.py --method bm25  # tek yöntem
+python scripts/experiments_fatih.py --stage e4   # yalnız E4 (E5, E6 için de aynı)
+python scripts/experiments_fatih.py --extra      # ek: bge-reranker-base
 ```
 
 `--all` seed'lidir (SEED=42) ve sıfırdan çalışır; E4-E6 için `scripts/experiments_fatih.py`'yi de çağırır. Deney ve Ollama aynı anda çalışmaz (bellek): betik önce arama ve Cross-Encoder süreçlerini bitirir, Ollama'yı en sonda çağırır, bu yüzden E6 için Ollama'nın açık olması gerekir. Cross-Encoder skorları `results/cache_ce_pairs*.json` içinde saklanır (sorgu-doküman çifti başına); sıfırdan koşmak için bu dosyayı sil. E4'te 300 sorgu × 3 yöntem için yaklaşık 51 bin çift puanlanır, CPU'da yaklaşık 40-50 dk sürer (Apple M2); `--all` toplamda 1 saat 20 dk civarında.
